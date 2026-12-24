@@ -551,8 +551,11 @@ const structured = [
     /* Touch: each footer link is a row 44px tall and at least as wide */
     .foot-nav a,
     .foot-links a {
+      display: flex;
+      align-items: center;
       min-width: 44px;
-      padding-block: calc((44px - 1.5em) / 2);
+      min-height: 44px;
+      padding-block: 0;
     }
   }
 

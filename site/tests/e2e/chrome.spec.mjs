@@ -1,0 +1,357 @@
+// The chrome every page shares (src/layouts/Base.astro): wordmark, nav, language links, theme, footer rows.
+import { test, expect, chromium } from '@playwright/test';
+import { SECTIONS, SHEET_TOTAL } from '../../src/lib/sheet.mjs';
+
+const KO_WORK = '/ko/works/bltouch-troubleshooting/';
+const PAPER = { light: '#efece5', dark: '#0d1430' };
+
+const seedLastVisit = (page) =>
+  page.addInitScript(() => {
+    if (!sessionStorage.getItem('yx-test-seeded')) {
+      localStorage.setItem('yx:lastVisit', '2000-01-01T00:00:00.000Z');
+      sessionStorage.setItem('yx-test-seeded', '1');
+    }
+  });
+
+test.describe('wordmark', () => {
+  for (const theme of ['light', 'dark']) {
+    test(`shows its focus ring (${theme})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+      await page.goto('/');
+      for (const where of ['.site-header', '.site-footer']) {
+        const brand = page.locator(`${where} .brand`);
+        await brand.scrollIntoViewIfNeeded();
+        const box = await brand.boundingBox();
+        const clip = { x: box.x - 6, y: Math.max(0, box.y - 6), width: box.width + 12, height: box.height + 12 };
+        await page.evaluate(() => document.activeElement?.blur());
+        const plain = await page.screenshot({ clip });
+        // A key press first, so the focus counts as keyboard focus
+        await page.keyboard.press('Shift');
+        await brand.focus();
+        expect(await brand.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+        const focused = await page.screenshot({ clip });
+        // The layer-line mask used to cut the outline off: the two crops were identical
+        expect(plain.equals(focused), `${where}: the focused wordmark must look different`).toBe(false);
+      }
+    });
+  }
+
+  test('keeps its name, and its shape on Korean pages', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'yunoxia ホーム' })).toHaveCount(2);
+    const width = async () => (await page.locator('.site-header .brand').boundingBox()).width;
+    await page.evaluate(() => document.fonts.ready);
+    const ja = await width();
+    await page.goto(KO_WORK);
+    await page.evaluate(() => document.fonts.ready);
+    // The Korean font swap must not redraw the mark
+    expect(Math.abs((await width()) - ja)).toBeLessThan(0.5);
+    // Korean has no top page: both wordmark links lead to the Japanese one and say so
+    const marks = page.locator('a.brand');
+    await expect(marks).toHaveCount(2);
+    for (const mark of await marks.all()) {
+      await expect(mark).toHaveAttribute('href', '/');
+      await expect(mark).toHaveAttribute('hreflang', 'ja');
+      await expect(mark).toHaveAttribute('aria-label', 'yunoxia 홈 (일본어)');
+    }
+  });
+});
+
+test.describe('language links', () => {
+  test('a page with a translation links to it', async ({ page }) => {
+    await page.goto('/research/');
+    const link = page.locator('.site-header .lang');
+    await expect(link).toHaveCount(1);
+    await expect(link).toHaveAttribute('href', '/en/research/');
+    await expect(link).toHaveText('EN — English version of this page');
+  });
+
+  for (const path of ['/log/', '/no-such-page/']) {
+    test(`${path}: no translation, so the link leads to the English top page and says so`, async ({ page }) => {
+      await page.goto(path);
+      const link = page.locator('.site-header .lang');
+      await expect(link).toHaveCount(1);
+      await expect(link).toHaveAttribute('href', '/en/');
+      await expect(link).toHaveAttribute('hreflang', 'en');
+      await expect(link).toHaveText('EN — English top page');
+      // The footer switch shows the same, with the page's own language named as current
+      const seg = page.locator('.foot-controls .seg').first();
+      await expect(seg.locator('[aria-current]')).toHaveText('JA — 日本語（現在のページ）');
+      await expect(seg.locator('a')).toHaveCount(1);
+      await expect(seg.locator('a')).toHaveAttribute('href', '/en/');
+      await expect(seg.locator('a')).toHaveText('EN — English top page');
+      // The English top page is not a translation of this page
+      await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(0);
+      await expect(page.locator('meta[property="og:locale:alternate"]')).toHaveCount(0);
+    });
+  }
+
+  test('a page in three languages lists the other two in the header', async ({ page }) => {
+    const codes = () => page.locator('.site-header .lang').evaluateAll((els) => els.map((a) => `${a.firstChild.textContent.trim()} ${a.getAttribute('href')}`));
+    await page.goto('/works/bltouch-troubleshooting/');
+    expect(await codes()).toEqual(['EN /en/works/bltouch-troubleshooting/', `KO ${KO_WORK}`]);
+    await page.goto('/en/works/bltouch-troubleshooting/');
+    expect(await codes()).toEqual(['JA /works/bltouch-troubleshooting/', `KO ${KO_WORK}`]);
+    await page.goto(KO_WORK);
+    expect(await codes()).toEqual(['JA /works/bltouch-troubleshooting/', 'EN /en/works/bltouch-troubleshooting/']);
+  });
+
+  test('English pages: the feed is marked as Japanese, og:locale is British', async ({ page }) => {
+    await page.goto('/en/');
+    const rss = page.locator('.foot-links a[href="/rss.xml"]');
+    await expect(rss).toHaveText('RSS (ja)');
+    await expect(rss).toHaveAttribute('hreflang', 'ja');
+    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'en_GB');
+    await page.goto('/');
+    await expect(page.locator('.foot-links a[href="/rss.xml"]')).toHaveText('RSS');
+  });
+});
+
+test.describe('the Korean page', () => {
+  test('underlines Works and marks every nav link that leads to Japanese', async ({ page }) => {
+    await page.goto(KO_WORK);
+    for (const nav of ['.site-header nav', '.foot-nav']) {
+      const links = page.locator(`${nav} a`);
+      await expect(links).toHaveText(['Works (ja)', 'Research (ja)', 'Log (ja)', 'About (ja)']);
+      for (const a of await links.all()) await expect(a).toHaveAttribute('hreflang', 'ja');
+    }
+    const current = page.locator('.site-header nav a[aria-current="page"]');
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveText('Works (ja)');
+  });
+
+  for (const width of [320, 390, 560, 768, 1280]) {
+    test(`its longer bar fits at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(KO_WORK);
+      await page.evaluate(() => document.fonts.ready);
+      const m = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        rows: new Set([...document.querySelectorAll('.site-header nav a')].map((a) => Math.round(a.getBoundingClientRect().top))).size,
+        heights: [...document.querySelectorAll('.site-header nav a')].map((a) => Math.round(a.getBoundingClientRect().height)),
+        brand: document.querySelector('.site-header .brand').getBoundingClientRect().width,
+        right: Math.max(...[...document.querySelectorAll('.site-header a')].map((a) => a.getBoundingClientRect().right)),
+      }));
+      expect(m.overflow).toBe(0);
+      // One row of items, none of them wrapped inside, the wordmark not squeezed
+      expect(m.rows).toBe(1);
+      expect(new Set(m.heights).size).toBe(1);
+      expect(m.heights[0]).toBeLessThanOrEqual(52);
+      expect(m.brand).toBeGreaterThan(80);
+      expect(m.right).toBeLessThanOrEqual(width);
+    });
+  }
+});
+
+test.describe('sheet numbers', () => {
+  const row = (page) => page.locator('.foot-sheet');
+  const sheet = (n) => `SHEET ${String(n).padStart(2, '0')} / ${String(SHEET_TOTAL).padStart(2, '0')}`;
+
+  test('the footer numbers the page by its section', async ({ page }) => {
+    const cases = { '/': 'top', '/en/': 'top', '/works/hevort-lite/': 'works', [KO_WORK]: 'works', '/research/': 'research', '/log/': 'log', '/en/about/': 'about' };
+    for (const [path, id] of Object.entries(cases)) {
+      await page.goto(path);
+      await expect(row(page), path).toContainText(`${sheet(SECTIONS.findIndex((s) => s.id === id) + 1)} · REV 20`);
+    }
+    await page.goto('/research/');
+    await expect(row(page)).toContainText('SHEET 03 / 05');
+  });
+
+  test('pages outside the set carry none', async ({ page }) => {
+    for (const path of ['/no-such-page/', '/lab/components/']) {
+      await page.goto(path);
+      await expect(row(page)).toContainText('REV 20');
+      await expect(row(page)).not.toContainText('SHEET');
+    }
+  });
+
+  test('the header lists the sections in sheet order and marks the current one', async ({ page }) => {
+    await page.goto('/works/hevort-lite/');
+    await expect(page.locator('.site-header nav a')).toHaveText(SECTIONS.slice(1).map((s) => s.label));
+    await expect(page.locator('.site-header nav a[aria-current="page"]')).toHaveText('Works');
+    await page.goto('/no-such-page/');
+    await expect(page.locator('.site-header nav a[aria-current]')).toHaveCount(0);
+  });
+});
+
+test.describe('theme', () => {
+  const state = (page) =>
+    page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      pressed: document.querySelector('[data-theme-switch] [aria-pressed="true"]')?.dataset.choice,
+      bars: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content),
+    }));
+  const choose = (page, choice) => page.locator(`[data-theme-switch] [data-choice="${choice}"]`).click();
+
+  test('a choice reaches a page restored by Back', async ({ baseURL }) => {
+    // Playwright switches the back/forward cache off; this test needs it. Where the browser still has
+    // none, Back reloads the page and the head script applies the choice: the assertions hold either way.
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, ignoreDefaultArgs: ['--disable-back-forward-cache'] });
+    try {
+      const page = await (await browser.newContext({ baseURL, colorScheme: 'light', reducedMotion: 'reduce' })).newPage();
+      await page.goto('/about/');
+      await page.evaluate(() => addEventListener('pageshow', (e) => (window.__persisted = e.persisted)));
+      await page.goto('/research/');
+      await choose(page, 'dark');
+      await page.goBack({ waitUntil: 'commit' });
+      await expect.poll(() => new URL(page.url()).pathname).toBe('/about/');
+      await expect.poll(async () => (await state(page)).theme).toBe('dark');
+      expect(await state(page)).toEqual({ theme: 'dark', pressed: 'dark', bars: [PAPER.dark, PAPER.dark] });
+      test.info().annotations.push({ type: 'restored from the back/forward cache', description: String(await page.evaluate(() => window.__persisted === true)) });
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a restored page re-reads the stored choice', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/about/');
+    expect(await state(page)).toEqual({ theme: 'light', pressed: 'auto', bars: [PAPER.light, PAPER.dark] });
+    // What a restore from the back/forward cache looks like to the page: storage changed, no script ran again
+    await page.evaluate(() => {
+      localStorage.setItem('theme', 'dark');
+      dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    expect(await state(page)).toEqual({ theme: 'dark', pressed: 'dark', bars: [PAPER.dark, PAPER.dark] });
+  });
+
+  test('a choice reaches a second tab at once, and AUTO gives the browser bars back to the system', async ({ context }) => {
+    const a = await context.newPage();
+    const b = await context.newPage();
+    for (const p of [a, b]) await p.emulateMedia({ colorScheme: 'light' });
+    await a.goto('/works/');
+    await b.goto('/log/');
+    await choose(a, 'dark');
+    await expect.poll(() => state(b)).toEqual({ theme: 'dark', pressed: 'dark', bars: [PAPER.dark, PAPER.dark] });
+    await choose(a, 'light');
+    await expect.poll(() => state(b)).toEqual({ theme: 'light', pressed: 'light', bars: [PAPER.light, PAPER.light] });
+    await choose(a, 'auto');
+    await expect.poll(() => state(b)).toEqual({ theme: 'light', pressed: 'auto', bars: [PAPER.light, PAPER.dark] });
+    // A stored choice colours the bars before first paint on the next page too
+    await choose(a, 'dark');
+    await a.goto('/about/');
+    expect(await state(a)).toEqual({ theme: 'dark', pressed: 'dark', bars: [PAPER.dark, PAPER.dark] });
+  });
+});
+
+test.describe('update marks', () => {
+  test('first visit: no mark, no legend', async ({ page }) => {
+    await page.goto('/works/');
+    // The marks are set from an idle callback (2s at the latest)
+    await page.waitForTimeout(2500);
+    await expect(page.locator('a[data-updated="true"]')).toHaveCount(0);
+    await expect(page.locator('[data-updated-legend]')).toBeHidden();
+  });
+
+  for (const [path, note, legend] of [
+    ['/works/', '（前回の訪問のあとに更新）', '前回の訪問のあとに更新'],
+    ['/en/works/', '(updated since your last visit)', 'Updated since your last visit'],
+  ]) {
+    test(`${path}: a marked link says why, and the footer explains the dot`, async ({ page }) => {
+      await seedLastVisit(page);
+      await page.goto(path);
+      const marked = page.locator('main a[data-updated="true"]');
+      await expect(marked.first()).toBeVisible({ timeout: 10_000 });
+      for (const a of await marked.all()) await expect(a.locator('[data-updated-note]')).toHaveText(note);
+      // Hidden from sight, present for a screen reader
+      expect(await marked.first().locator('[data-updated-note]').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
+      const key = page.locator('[data-updated-legend]');
+      await expect(key).toBeVisible();
+      await expect(key).toHaveText(legend);
+      // The legend's dot is the mark's dot
+      const dot = await key.locator('.updated-dot').evaluate((el) => [getComputedStyle(el).backgroundColor, el.getBoundingClientRect().width]);
+      const mark = await marked.first().evaluate((a) => {
+        const s = getComputedStyle(a.querySelector('[data-badge]') ?? a, '::after');
+        return [s.backgroundColor, parseFloat(s.width)];
+      });
+      expect(dot[0]).toBe(mark[0]);
+      expect(dot[1]).toBeGreaterThan(3);
+      expect(mark[1]).toBeGreaterThan(3);
+    });
+  }
+
+  test('links within the page itself are not marked', async ({ page }) => {
+    await seedLastVisit(page);
+    await page.goto('/works/hevort-lite/');
+    await expect(page.locator('a[data-updated="true"]').first()).toBeVisible({ timeout: 10_000 });
+    // The page is in updates.json, and its skip link points at the page itself
+    await expect(page.locator('a.skip')).not.toHaveAttribute('data-updated', 'true');
+  });
+});
+
+test.describe('forced colours', () => {
+  test.use({ colorScheme: 'light' });
+
+  test('only the current nav item is underlined, and the chosen segments stand out', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/works/');
+    const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const borders = await page.locator('.site-header nav a').evaluateAll((els) => els.map((a) => [a.getAttribute('aria-current'), getComputedStyle(a).borderBottomColor]));
+    expect(borders).toHaveLength(4);
+    for (const [current, colour] of borders) {
+      if (current) expect(colour).not.toBe(ground);
+      else expect(colour).toBe(ground);
+    }
+    for (const seg of await page.locator('.foot-controls .seg').all()) {
+      const fills = await seg.locator('> *').evaluateAll((els) => els.map((el) => [el.matches('.seg__on, [aria-pressed="true"]'), getComputedStyle(el).backgroundColor]));
+      const on = fills.filter(([chosen]) => chosen).map(([, fill]) => fill);
+      const off = fills.filter(([chosen]) => !chosen).map(([, fill]) => fill);
+      expect(on).toHaveLength(1);
+      expect(off.length).toBeGreaterThan(0);
+      for (const fill of off) expect(fill).not.toBe(on[0]);
+    }
+  });
+});
+
+test.describe('small screens', () => {
+  test('footer links are 44px rows at 390px, and the footer still fits', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const path of ['/', '/en/', KO_WORK]) {
+      await page.goto(path);
+      const boxes = await page.locator('.foot-nav a, .foot-links a').evaluateAll((els) => els.map((a) => a.getBoundingClientRect()).map((r) => [r.width, r.height]));
+      expect(boxes.length).toBe(6);
+      for (const [w, h] of boxes) {
+        expect(h).toBeGreaterThanOrEqual(44);
+        expect(w).toBeGreaterThanOrEqual(44);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    }
+  });
+
+  test('the phone nav is one 44px row, and wraps instead of leaving the screen at 200% text', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/log/');
+    const nav = () =>
+      page.evaluate(() => {
+        const links = [...document.querySelectorAll('.site-header nav a')].map((a) => a.getBoundingClientRect());
+        return { height: document.querySelector('.site-header nav').getBoundingClientRect().height, rows: new Set(links.map((r) => Math.round(r.top))).size, right: Math.max(...links.map((r) => r.right)) };
+      });
+    expect(await nav()).toEqual({ height: 44, rows: 1, right: 374 });
+    // The browser's text size at 200%: the root font size doubles
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await expect.poll(async () => (await nav()).rows).toBeGreaterThan(1);
+    expect((await nav()).right).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  });
+});
+
+test.describe('page switch', () => {
+  test('the header is held in place only while the page is at the top', async ({ page }) => {
+    await page.goto('/research/');
+    const name = () => page.locator('.site-header').evaluate((el) => getComputedStyle(el).viewTransitionName);
+    expect(await name()).toBe('site-header');
+    // Leaving from mid-scroll: the header is off screen and must fade with its page
+    await page.evaluate(() => {
+      scrollTo(0, 600);
+      dispatchEvent(new Event('pageswap'));
+    });
+    expect(await name()).toBe('none');
+    // Arriving (or coming back) at the top: held again
+    await page.evaluate(() => {
+      scrollTo(0, 0);
+      dispatchEvent(new Event('pagereveal'));
+    });
+    expect(await name()).toBe('site-header');
+  });
+});

@@ -371,7 +371,7 @@ test('the Korean Works page: Korean type, its own font subset, and the language 
   expect(files.length).toBeGreaterThan(0);
   for (const f of files) expect((await request.head(href.replace(/ko\.css$/, f))).ok(), f).toBe(true);
   // Footer switch: JA / EN / KO with KO current; Japanese pages do not load Pretendard
-  await expect(page.locator('.foot-controls .seg').first().locator('[aria-current]')).toHaveText('KO');
+  await expect(page.locator('.foot-controls .seg').first().locator('[aria-current]')).toHaveText('KO — 한국어 (현재 페이지)');
   await page.goto('/works/bltouch-troubleshooting/');
   await expect(page.locator('.foot-controls .seg').first()).toContainText('KO');
   await expect(page.locator('link[href*="pretendard"]')).toHaveCount(0);
