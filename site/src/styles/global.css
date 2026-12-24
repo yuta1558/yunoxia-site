@@ -157,8 +157,8 @@ html[lang='en'] body {
   line-height: 1.7;
 }
 
-/* The only Japanese in a mono label here is the hidden name of the language link: leave it to the system
-   font, or every English page downloads five Japanese font files (47 KB) for text nobody sees */
+/* No mono label here holds Japanese, so the stack leaves Zen Kaku out: with it, the state symbol ■ alone
+   makes an English page download a Japanese font file (9 KB) */
 html[lang='en'] {
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 }
@@ -267,6 +267,9 @@ a:hover {
   white-space: nowrap;
   /* Never drawn, so its size is free: text-size audits count hidden names inside 0.72rem labels as small text */
   font-size: 1rem;
+  /* A system font for all hidden text (language names, the tables behind the figures): a web font would
+     be downloaded, 14 to 31 KB a page, for text nobody sees */
+  font-family: system-ui, sans-serif;
 }
 
 .wrap {

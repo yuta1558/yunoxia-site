@@ -41,6 +41,23 @@ for (const path of OTHER) {
   });
 }
 
+for (const path of [...JA, ...OTHER]) {
+  test(`${path}: visually hidden text asks for no web font`, async ({ page }) => {
+    await page.goto(path);
+    const asking = await page.locator('.sr-only').evaluateAll((els) =>
+      els
+        .flatMap((e) => [e, ...e.querySelectorAll('*')])
+        .filter((e) => /Zen Kaku|Geist|Pretendard/.test(getComputedStyle(e).fontFamily))
+        .map((e) => `${e.localName}: ${e.textContent.trim()}`),
+    );
+    expect(asking).toEqual([]);
+  });
+}
+
+test('/research/: weight 700 is for the top h1 only, so Research downloads none', async ({ page }) => {
+  expect((await fontsOf(page, '/research/')).filter((u) => /-700-/.test(u))).toEqual([]);
+});
+
 test('system fonts that stand in for the Japanese face are not set narrower than it', async ({ page }) => {
   await page.goto('/about/');
   const body = await page.evaluate(() => {
