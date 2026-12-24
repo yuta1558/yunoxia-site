@@ -20,6 +20,17 @@ const rows = (page, selector) =>
 
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
+/** True when the phrases of the group in `scope` (a title with a nested list in `phrases`) share one line */
+const groupWhole = (scope) =>
+  scope.locator('> span > span').evaluateAll((phrases) => {
+    if (phrases.length < 2) return false;
+    const tops = phrases.map((p) => p.getBoundingClientRect().top);
+    return Math.max(...tops) - Math.min(...tops) < parseFloat(getComputedStyle(phrases[0]).lineHeight) / 2;
+  });
+
+/** Lines of a block of text: its height over its line height */
+const lineCount = (locator) => locator.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+
 test('the long BLTouch title fits a phone: no sideways scroll in any language', async ({ page }) => {
   for (const width of [320, 360]) {
     await page.setViewportSize({ width, height: 700 });
@@ -52,8 +63,8 @@ test('a long title wraps only between its phrases; <title> and the breadcrumb ke
     await page.goto('/ko/works/bltouch-troubleshooting/');
     await page.evaluate(() => document.fonts.ready);
     const phrase = page.locator('h1.phrases > span', { hasText: '문제 해결' });
-    expect(await phrase.evaluate((el) => el.getClientRects().length), `one line at ${width}px`).toBe(1);
-    expect(await phrase.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThan(1.5);
+    // Counted from its height: an inline-block has one client rect however many lines it holds
+    expect(await lineCount(phrase), `one line at ${width}px`).toBe(1);
   }
 
   // The card name uses the same phrases, without the full stop
@@ -62,17 +73,6 @@ test('a long title wraps only between its phrases; <title> and the breadcrumb ke
   await expect(name).toHaveText('BLTouch トラブルシューティング（多言語）');
   await expect(name.locator('> span')).toHaveCount(3);
 });
-
-/** True when the phrases of the group in `scope` (a title with a nested list in `phrases`) share one line */
-const groupWhole = (scope) =>
-  scope.locator('> span > span').evaluateAll((phrases) => {
-    if (phrases.length < 2) return false;
-    const tops = phrases.map((p) => p.getBoundingClientRect().top);
-    return Math.max(...tops) - Math.min(...tops) < parseFloat(getComputedStyle(phrases[0]).lineHeight) / 2;
-  });
-
-/** Lines of a block of text: its height over its line height */
-const lineCount = (locator) => locator.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
 
 test('the Japanese BLTouch title keeps its long word whole where the hero has room, and fits a phone', async ({ page }) => {
   const path = '/works/bltouch-troubleshooting/';
