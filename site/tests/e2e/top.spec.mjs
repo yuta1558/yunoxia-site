@@ -198,6 +198,12 @@ for (const { lang, path, research, about, official } of TOPS) {
       await expect(page.locator('.dark .specs .desc').first()).toContainText(lang === 'ja' ? '4 系統' : 'four sources');
     });
 
+    test('the label of a reading is English on every page, and says so where the page is not', async ({ page }) => {
+      await page.goto(path);
+      const labels = await page.locator('.specs dt').evaluateAll((els) => els.map((e) => e.closest('[lang]').lang));
+      expect(labels).toEqual(['en', 'en', 'en', 'en']);
+    });
+
     test('every number in the band is on the Research page of the same language, with its unit and what it counts', async ({ page, request }) => {
       await page.goto(path);
       const squash = (text) => text.replace(/\s+/g, ' ').trim();
