@@ -35,7 +35,7 @@ const k = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % 3;
         <path d="M 230 52 L 230 30 L 274 30 L 274 52" class="dim" />
         <path d="M 244 70 L 214 204 M 260 70 L 292 204" class="beam" />
         <text x="16" y="198">LPD8 → QLC+</text>
-        <text x="200" y="148">DMX</text>
+        <text x="204" y="148">DMX</text>
       </g>
     ) : id === 'bltouch-troubleshooting' ? (
       <g>
@@ -141,6 +141,12 @@ const k = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % 3;
     fill: var(--muted);
   }
 
+  /* On a card the labels come out at 6.5 to 9 px, and the name and line beside the drawing already say
+     what it is (the drawing is aria-hidden). They stay in the hero of the Works page, where they are legible. */
+  .art:not(.large) text {
+    display: none;
+  }
+
   .cover {
     align-self: center;
     width: 100%;
@@ -161,5 +167,22 @@ const k = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % 3;
     max-height: none;
     height: auto;
     max-width: 28rem;
+  }
+
+  /* Forced colours do not repaint SVG strokes: draw with the system text colour, so the drawing
+     cannot end up dark on a dark canvas. Line style and fill still tell the parts apart. */
+  @media (forced-colors: active) {
+    .art :is(path, rect, circle, line),
+    .art :is(.dim, .pen, .on-line, .beam) {
+      stroke: CanvasText;
+    }
+
+    .art .on {
+      fill: CanvasText;
+    }
+
+    .art text {
+      fill: CanvasText;
+    }
   }
 </style>

@@ -1,5 +1,6 @@
 ---
 title: BLTouch 문제 해결 (다국어)
+phrases: ['BLTouch', '문제 해결', '(다국어)']
 summary: Klipper 환경에서 BLTouch 핀이 내려오지 않는 원인을 정리해 일본어로 옮긴 해설. 한국어판을 만드는 중.
 status: 진행 중
 updated: 2026-09-01
