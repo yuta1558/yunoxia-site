@@ -18,6 +18,23 @@ export function webSite({ url, lang, description }) {
 }
 
 /**
+ * BreadcrumbList: the trail the page shows, so search results print it instead of the URL.
+ * Takes the same items as breadcrumbMarkup() (ancestors first, the page itself last, without href).
+ */
+export function breadcrumbList(items, origin) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(({ label, href }, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: label,
+      ...(href && { item: new URL(href, origin).href }),
+    })),
+  };
+}
+
+/**
  * BlogPosting for a Log post; pass the result to Base as `jsonLd`. `date` is a Date from date-only
  * front matter (written as YYYY-MM-DD) or a CMS timestamp string (written as is, so the instant
  * and its day in JST stay right). An invalid or missing date is left out rather than throwing, and so

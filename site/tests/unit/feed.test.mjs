@@ -29,12 +29,15 @@ test('the rss Function reads bodies from D1 and survives a bad date row', async 
   insert('bad', 'not a date');
   const feed = new Response('<rss><channel><item>old</item></channel></rss>', { status: 200 });
   const res = await onRequestGet({
-    request: new Request('https://yunoxia.one/rss.xml'),
+    // Served on another host: the links still name the site
+    request: new Request('https://yunoxia-next.pages.dev/rss.xml'),
     env: { DB },
     next: async () => feed,
   });
   const text = await res.text();
   assert.match(text, /<description>Body text\.<\/description>/);
+  assert.match(text, /<link>https:\/\/yunoxia\.one\/log\/p\/good\/<\/link>/);
+  assert.doesNotMatch(text, /pages\.dev/);
   assert.doesNotMatch(text, /Invalid Date|\/log\/p\/bad\//);
 });
 

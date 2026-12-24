@@ -2,12 +2,13 @@
 // Without a D1 binding (or on a query error) it returns an empty, valid urlset.
 
 import { SLUG_RE } from './_lib/posts.js';
+import { siteOrigin } from './_lib/site.js';
 
 const xml = (value) =>
   String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 export async function onRequestGet(context) {
-  const origin = new URL(context.request.url).origin;
+  const origin = siteOrigin(context.request.url);
   let rows = [];
   if (context.env.DB) {
     try {
