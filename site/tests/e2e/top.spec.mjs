@@ -42,6 +42,23 @@ for (const { lang, path, research, about, official } of TOPS) {
         });
       }
 
+      test('while the scene marks a step, only the lines of the motto change colour', async ({ page }) => {
+        await page.goto(path);
+        const colours = () =>
+          page.evaluate(() => ({
+            h1: [...document.querySelectorAll('.hero h1 span')].map((s) => getComputedStyle(s).color),
+            lead: [...document.querySelectorAll('.hero__lead span')].map((s) => getComputedStyle(s).color),
+          }));
+        const still = await colours();
+        // The scene sets data-phase on the hero (scene.ts); under reduced motion it never runs, so set it by hand
+        await page.locator('.hero').evaluate((el) => (el.dataset.phase = '2'));
+        await expect.poll(async () => (await colours()).h1[1]).toBe(still.h1[2]);
+        const marked = await colours();
+        expect(marked.h1[2]).toBe(still.h1[0]);
+        expect(marked.lead).toEqual(still.lead);
+        expect(new Set(marked.lead)).toEqual(new Set([still.h1[0]]));
+      });
+
       test('a phone on its side shows the words beside the drawing', async ({ page }) => {
         await page.setViewportSize({ width: 667, height: 375 });
         await page.goto(path);
