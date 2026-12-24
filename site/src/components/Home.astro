@@ -27,7 +27,7 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10).replaceAll('-', '.');
 const t = {
   ja: {
     h1: ['分解して、', '理解して、', '作り替える。'],
-    // Whose site, and about what. The field is named as About names it.
+    // Whose site, and about what, one line each. The field is named as About names it.
     lead: ['ゆーの制作と研究。', '軸は 3D プリンティング。'],
     heroCta: '作ったものを見る',
     steps: ['01 分解 — 造形物を層のかたまりに分ける', '02 理解 — 一層ずつ測り、形を数値にする', '03 作り替え — 測った形を描き直し、刷り直す'],
@@ -101,7 +101,14 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
       ))}
     </h1>
     {/* Outside the h1: the scene recolours the h1's spans, and the lead is not part of the motto */}
-    <p class="hero__lead phrases"><Phrases parts={t.lead} lang={lang} /></p>
+    <p class="hero__lead">
+      {t.lead.map((line, i) => (
+        <>
+          {i > 0 && lang === 'en' && ' '}
+          <span>{line}</span>
+        </>
+      ))}
+    </p>
     <a class="btn btn--light" href={localPath(lang, '/works/')}>{t.heroCta}</a>
   </div>
   <p class="hero__sheet meta">{t.sheet}</p>
@@ -210,14 +217,19 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
     color: var(--pen);
   }
 
-  /* One plain line under the motto: whose site this is and what it is about. Body type, no motion. */
+  /* The lead under the motto: whose site this is and what it is about. Body type, no motion. */
   .hero__lead {
-    max-width: 24em;
     /* half the gap towards the h1, the full gap before the button */
     margin-top: -1rem;
     font-size: 1rem;
     line-height: 1.9;
     color: var(--ink);
+  }
+
+  /* Two lines at every width, like the motto's three. Left to wrap, the line count hung on the
+     font in use (two lines or one at 412px), and the page below moved when the web font arrived. */
+  .hero__lead span {
+    display: block;
   }
 
   :global(html[lang='en']) .hero__lead {

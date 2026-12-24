@@ -33,6 +33,9 @@ for (const { lang, path, research, about, official } of TOPS) {
           expect(h1.y + h1.height).toBeLessThanOrEqual(p.y + 1);
           expect(p.y + p.height).toBeLessThanOrEqual(btn.y);
           expect(btn.y + btn.height, 'button bottom').toBeLessThanOrEqual(height);
+          // Two lines at every width, whatever font is in use: the line count must not hang on a font swap (CLS)
+          expect(await lead.locator('span').evaluateAll((els) => els.map((e) => getComputedStyle(e).display))).toEqual(['block', 'block']);
+          expect(await lead.locator('span').evaluateAll((els) => els.map((e) => e.getClientRects().length))).toEqual([1, 1]);
           // The small labels keep clear of the button
           const sheet = await box('.hero__sheet');
           expect(sheet.y - (btn.y + btn.height)).toBeGreaterThanOrEqual(12);
