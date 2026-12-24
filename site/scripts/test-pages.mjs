@@ -69,6 +69,17 @@ async function stopServer() {
   }
 }
 
+/**
+ * Stop the tests: one SIGINT, on which Playwright also stops the preview server it started (a second
+ * one, or SIGTERM, would cut that short and leave the preview running).
+ */
+async function stopTests() {
+  if (!tests || tests.exitCode !== null || tests.signalCode !== null) return;
+  const gone = new Promise((done) => tests.once('exit', done));
+  tests.kill('SIGINT');
+  if ((await Promise.race([gone, sleep(15_000).then(() => 'late')])) === 'late') tests.kill('SIGKILL');
+}
+
 /** Remove the folder: the links first and by name, so that nothing behind them can be reached */
 function removeWork() {
   if (!work) return;
@@ -83,16 +94,18 @@ function removeWork() {
   work = undefined;
 }
 
-async function cleanUp() {
-  await stopServer();
-  removeWork();
-}
+let cleaning;
+const cleanUp = () =>
+  (cleaning ??= (async () => {
+    await stopTests();
+    await stopServer();
+    removeWork();
+  })());
 
+// Ctrl-C or a kill: stop what was started, then leave. The children run in their own process groups,
+// so a terminal's Ctrl-C reaches them once, from here.
 for (const name of ['SIGINT', 'SIGTERM']) {
-  process.on(name, () => {
-    tests?.kill(name);
-    cleanUp().finally(() => process.exit(1));
-  });
+  process.on(name, () => cleanUp().finally(() => process.exit(1)));
 }
 
 async function main() {
@@ -142,7 +155,7 @@ async function main() {
   tests = spawn(
     process.execPath,
     [playwrightBin, 'test', '--grep', 'on a Pages dev server', ...process.argv.slice(2)],
-    { cwd: site, stdio: 'inherit', env: { ...process.env, PAGES_URL: url } },
+    { cwd: site, stdio: 'inherit', env: { ...process.env, PAGES_URL: url }, detached: process.platform !== 'win32' },
   );
   const [code, signal] = await new Promise((done) => tests.once('exit', (...result) => done(result)));
   if (code !== 0) fail(`the tests failed (exit ${code ?? signal})`);
