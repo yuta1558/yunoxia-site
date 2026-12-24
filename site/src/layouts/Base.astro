@@ -3,6 +3,7 @@ import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 // Zen Kaku Gothic New: only the subsets the site uses (scripts/font-subsets.mjs)
 import '../styles/fonts.generated.css';
+import zenLatin from '@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-400-normal.woff2?url';
 import '../styles/global.css';
 import Bead from '../bead/Bead.astro';
 import { LANGS, basePath, currentLabel, jaMarked, langOf, localPath, topLabel, ui, versionLabel, versionsOf } from '../i18n/ui';
@@ -127,6 +128,8 @@ const structured = [
     <meta property="og:image:height" content="630" />
     <meta property="og:locale" content={t.ogLocale} />
     {others.map((l) => <meta property="og:locale:alternate" content={ui[l].ogLocale} />)}
+    {/* The Latin letters in Japanese text (10 KB, used on every Japanese page): early, so they do not first appear in Geist and wrap differently */}
+    {lang === 'ja' && <link rel="preload" as="font" type="font/woff2" href={zenLatin} crossorigin />}
     {lang === 'ko' && koFont && <link rel="stylesheet" href={koFont} />}
     <meta name="twitter:card" content="summary_large_image" />
     {structured.map((data) => <script type="application/ld+json" set:html={jsonLdString(data)} />)}

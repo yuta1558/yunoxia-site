@@ -140,8 +140,12 @@ body {
   font-size: var(--step-0);
   line-height: 1.9;
   letter-spacing: 0.01em;
-  font-feature-settings: 'palt' 1;
   line-break: strict;
+  /* Zen Kaku Gothic New sets every kana, kanji and punctuation mark one em wide: it has no palt, halt or
+     chws. The system fonts that stand in until it arrives do, and browsers trim their punctuation by default.
+     Tell them not to, and ask for no palt here: a narrower stand-in means lines that wrap again, and a page
+     that moves, when the font lands (up to 0.28 of layout shift on Android phones) */
+  text-spacing-trim: space-all;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -153,8 +157,8 @@ html[lang='en'] body {
   line-height: 1.7;
 }
 
-/* The only Japanese in a mono label here is the hidden name of the language link: leave it to the system
-   font, or every English page downloads five Japanese font files (47 KB) for text nobody sees */
+/* No mono label here holds Japanese, so the stack leaves Zen Kaku out: with it, the state symbol ■ alone
+   makes an English page download a Japanese font file (9 KB) */
 html[lang='en'] {
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 }
@@ -175,7 +179,6 @@ html[lang='en'] {
   letter-spacing: -0.01em;
   word-break: keep-all;
   overflow-wrap: anywhere;
-  font-feature-settings: normal;
 }
 
 :is(html[lang='ko'], [lang='ko']) :is(h1, h2, h3, h4, h5, h6) {
@@ -264,6 +267,9 @@ a:hover {
   white-space: nowrap;
   /* Never drawn, so its size is free: text-size audits count hidden names inside 0.72rem labels as small text */
   font-size: 1rem;
+  /* A system font for all hidden text (language names, the tables behind the figures): a web font would
+     be downloaded, 14 to 31 KB a page, for text nobody sees */
+  font-family: system-ui, sans-serif;
 }
 
 .wrap {
