@@ -123,8 +123,25 @@ for (const { lang, path, research, about, official } of TOPS) {
       test('the short text of every section head starts at the same x', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await page.goto(path);
-        const lefts = await page.locator('main .section-head > p').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-        expect(lefts.length).toBe(4);
+        // The labels are measured in the web font, not in whatever stands in before it arrives
+        await page.evaluate(() => document.fonts.ready);
+        const heads = await page.locator('main .section-head').evaluateAll((els) =>
+          els.map((el) => {
+            const btn = el.querySelector(':scope > .btn');
+            return {
+              left: Math.round(el.querySelector(':scope > p').getBoundingClientRect().left),
+              // the action's column as laid out (the third track), and the button in it
+              column: parseFloat(getComputedStyle(el).gridTemplateColumns.split(' ')[2]),
+              button: btn.getBoundingClientRect().width,
+              label: btn.textContent.trim(),
+            };
+          }),
+        );
+        expect(heads.length).toBe(4);
+        // The cause first: a column stands at its floor (global.css) while its button is narrower than it;
+        // a label as wide as its column has pushed the column out, and the text beside it with it
+        for (const h of heads) expect(h.column - h.button, `「${h.label}」 leaves room in its column`).toBeGreaterThan(0.5);
+        const lefts = heads.map((h) => h.left);
         expect(new Set(lefts).size, `left edges ${lefts.join(', ')}`).toBe(1);
       });
 
