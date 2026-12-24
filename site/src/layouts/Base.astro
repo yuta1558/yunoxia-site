@@ -136,7 +136,7 @@ const structured = [
   <body>
     <a class="skip" href="#main">{t.skip}</a>
     <header class="site-header">
-      <a class="brand" href={localPath(lang, '/')} aria-label={t.home}>yunoxia</a>
+      <a class="brand" href={localPath(lang, '/')} aria-label={t.home}><span class="brand__word">yunoxia</span></a>
       <nav aria-label={t.nav}>
         <ul>
           {nav.map((item) => (
@@ -165,7 +165,7 @@ const structured = [
 
     <footer class="site-footer">
       <div class="foot-mark">
-        <a class="brand" href={localPath(lang, '/')} aria-label={t.home}>yunoxia</a>
+        <a class="brand" href={localPath(lang, '/')} aria-label={t.home}><span class="brand__word">yunoxia</span></a>
         <p class="foot-line">{t.siteTagline}</p>
       </div>
       <nav class="foot-nav" aria-label={t.footerNav}>
@@ -286,17 +286,23 @@ const structured = [
     border-bottom: 1px solid var(--line);
   }
 
-  /* Wordmark: Geist 800, cut into layer lines like a sliced part */
+  /* Wordmark: Geist 800, cut into layer lines like a sliced part. Always Geist: the Korean pages swap
+     --font-sans for Pretendard, which would redraw the mark narrower. */
   .brand {
     align-self: center;
     margin-right: auto;
-    font-family: var(--font-sans);
+    font-family: 'Geist Variable', system-ui, sans-serif;
     font-weight: 800;
     font-size: 1.45rem;
     line-height: 1;
     letter-spacing: -0.05em;
     color: var(--ink);
     text-decoration: none;
+  }
+
+  /* The layer lines are a mask on the word, not on the link: a mask on the link would cut its focus ring too */
+  .brand__word {
+    display: inline-block;
     -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 0.1034em, transparent 0.1034em 0.1422em);
     mask-image: repeating-linear-gradient(to bottom, #000 0 0.1034em, transparent 0.1034em 0.1422em);
   }
@@ -502,7 +508,8 @@ const structured = [
       column-gap: 1rem;
     }
 
-    .brand {
+    /* On the word, so the layer lines start where they always did and the link keeps its height */
+    .brand__word {
       padding-block: 0.9rem;
     }
 
