@@ -121,6 +121,52 @@ test.describe('the Korean page', () => {
     await expect(current).toHaveText('Works (ja)');
   });
 
+  // "(ja)" is a mark for the eye, like the codes of the language switch. Read aloud it is two letters or
+  // a syllable: the link's name says it in words, in the language of the page.
+  test('a "(ja)" mark is words for a screen reader', async ({ page }) => {
+    const names = (within) => page.locator(`${within} a`).evaluateAll((els) => els.map((a) => a.getAttribute('aria-label')));
+    const link = (name) => page.getByRole('link', { name, exact: true });
+    const bare = page.getByRole('link', { name: /\(ja\)/ });
+
+    await page.goto(KO_WORK);
+    const ko = ['Works (일본어)', 'Research (일본어)', 'Log (일본어)', 'About (일본어)'];
+    expect(await names('.site-header nav')).toEqual(ko);
+    expect(await names('.foot-nav')).toEqual(ko);
+    // Header, breadcrumb, footer
+    await expect(link('Works (일본어)')).toHaveCount(3);
+    await expect(page.locator('.breadcrumb').getByRole('link', { name: 'Works (일본어)', exact: true })).toHaveText('Works (ja)');
+    await expect(link('RSS (일본어)')).toHaveText('RSS (ja)');
+    await expect(bare).toHaveCount(0);
+    // Seen, the marks are as they were
+    await expect(page.locator('a').filter({ hasText: '(ja)' })).toHaveCount(10);
+
+    for (const path of ['/en/', '/en/works/hevort-lite/']) {
+      await page.goto(path);
+      await expect(link('Log (in Japanese)'), path).toHaveCount(2);
+      await expect(link('RSS (in Japanese)'), path).toHaveText('RSS (ja)');
+      await expect(bare, path).toHaveCount(0);
+      await expect(page.locator('a').filter({ hasText: '(ja)' }), path).toHaveCount(3);
+      // A link that stays in English is named by its text alone
+      expect((await names('.site-header nav')).filter(Boolean), path).toEqual(['Log (in Japanese)']);
+    }
+
+    // Japanese pages mark nothing and name nothing
+    await page.goto('/works/hevort-lite/');
+    expect((await names(':is(.site-header nav, .foot-nav, .foot-links, .breadcrumb)')).filter(Boolean)).toEqual([]);
+    await expect(page.locator('a').filter({ hasText: '(ja)' })).toHaveCount(0);
+  });
+
+  test('a marked link with a name of its own carries the update note in that name', async ({ page }) => {
+    // No such link is in updates.json today (it lists Works and Log entries): give the Works list a date
+    await page.route('**/updates.json', (route) => route.fulfill({ json: { '/works/': '2026-01-01T00:00:00.000Z' } }));
+    await seedLastVisit(page);
+    await page.goto(KO_WORK);
+    const marked = page.locator('.site-header nav a[data-updated="true"]');
+    await expect(marked).toHaveCount(1, { timeout: 10_000 });
+    await expect(marked).toHaveAttribute('aria-label', 'Works (일본어) (지난 방문 이후 업데이트됨)');
+    await expect(page.getByRole('link', { name: 'Works (일본어) (지난 방문 이후 업데이트됨)', exact: true })).toHaveCount(3);
+  });
+
   for (const width of [320, 390, 560, 768, 1280]) {
     test(`its longer bar fits at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });

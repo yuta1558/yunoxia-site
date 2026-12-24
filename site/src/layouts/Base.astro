@@ -5,7 +5,7 @@ import '@fontsource-variable/geist-mono';
 import '../styles/fonts.generated.css';
 import '../styles/global.css';
 import Bead from '../bead/Bead.astro';
-import { LANGS, basePath, currentLabel, langOf, localPath, topLabel, ui, versionLabel, versionsOf } from '../i18n/ui';
+import { LANGS, basePath, currentLabel, jaMarked, langOf, localPath, topLabel, ui, versionLabel, versionsOf } from '../i18n/ui';
 import { koFont } from '../styles/fonts.generated.json';
 import { jsonLdString, webSite } from '../lib/jsonld.mjs';
 import { NAV_SECTIONS, sectionOf, sheetOf } from '../lib/sheet.mjs';
@@ -76,10 +76,12 @@ const sheet = sheetOf(base);
 const nav = NAV_SECTIONS.map((s) => {
   const href = localPath(lang, s.path);
   // English has no Log, Korean has no Works list, Research or About of its own: those links lead to the
-  // Japanese pages, and say so before the tap
-  const toJa = lang !== 'ja' && langOf(href) === 'ja';
-  return { id: s.id, href, label: toJa ? `${s.label} (ja)` : s.label, hreflang: toJa ? 'ja' : undefined };
+  // Japanese pages, and say so before the tap: "(ja)" to the eye, the same in words to a screen reader
+  const ja = lang !== 'ja' && langOf(href) === 'ja' ? jaMarked(lang, s.label) : undefined;
+  return { id: s.id, href, label: ja?.label ?? s.label, name: ja?.name, hreflang: ja && 'ja' };
 });
+// The feed is the Log's, Japanese like it
+const rss = lang === 'ja' ? { label: 'RSS', name: undefined } : jaMarked(lang, 'RSS');
 // Footer: the build date as the sheet's revision (JST)
 const rev = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' })
   .format(new Date())
@@ -168,6 +170,7 @@ const structured = [
               <a
                 href={item.href}
                 hreflang={item.hreflang}
+                aria-label={item.name}
                 aria-current={section?.id === item.id ? 'page' : undefined}
               >
                 {item.label}
@@ -194,13 +197,13 @@ const structured = [
       </div>
       <nav class="foot-nav" aria-label={t.footerNav}>
         {nav.map((item) => (
-          <a href={item.href} hreflang={item.hreflang}>{item.label}</a>
+          <a href={item.href} hreflang={item.hreflang} aria-label={item.name}>{item.label}</a>
         ))}
       </nav>
       <div class="foot-links">
         {/* Keep Cloudflare Email Obfuscation off this link; set:html writes the comments out verbatim */}
         <Fragment set:html="<!--email_off-->" /><a href="mailto:contact@yunoxia.one">{t.contact}</a><Fragment set:html="<!--/email_off-->" />
-        <a href="/rss.xml" hreflang={lang === 'ja' ? undefined : 'ja'}>{t.rss}</a>
+        <a href="/rss.xml" hreflang={lang === 'ja' ? undefined : 'ja'} aria-label={rss.name}>{rss.label}</a>
       </div>
       <div class="foot-controls">
         <div class="seg" role="group" aria-label={t.language}>

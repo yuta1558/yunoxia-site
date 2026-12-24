@@ -37,8 +37,9 @@ const titleParts = work.data.phrases && headlinePhrases(work.data.title, work.da
 const crumbs = breadcrumbMarkup(
   [
     // Korean has no top page or Works list of its own: these lead to the Japanese ones, as in the header
+    // ("(ja)" to the eye, in words to a screen reader: the name the header gives the same link)
     { label: 'yunoxia', href: localPath(lang, '/'), hreflang: lang === 'ko' ? 'ja' : undefined },
-    { label: lang === 'ko' ? 'Works (ja)' : 'Works', href: localPath(lang, '/works/'), hreflang: lang === 'ko' ? 'ja' : undefined },
+    { label: lang === 'ko' ? 'Works (ja)' : 'Works', name: lang === 'ko' ? 'Works (일본어)' : undefined, href: localPath(lang, '/works/'), hreflang: lang === 'ko' ? 'ja' : undefined },
     { label: work.data.title },
   ],
   { ja: 'パンくず', en: 'Breadcrumb', ko: '이동 경로' }[lang],

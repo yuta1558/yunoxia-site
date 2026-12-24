@@ -63,6 +63,9 @@ export async function markUpdates() {
       text.lang = document.documentElement.lang;
       text.textContent = ` ${note}`;
       a.append(text);
+      // A link named by aria-label is read by that name alone: the note goes into the name too
+      const name = a.getAttribute('aria-label');
+      if (name) a.setAttribute('aria-label', `${name} ${note}`);
     }
   }
   if (marked && legend) legend.hidden = false;
