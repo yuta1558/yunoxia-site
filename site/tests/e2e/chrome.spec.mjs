@@ -19,6 +19,8 @@ test.describe('wordmark', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
       await page.goto('/');
+      // The two crops below must differ by the ring alone, not by a font that arrives between them
+      await page.evaluate(() => document.fonts.ready);
       for (const where of ['.site-header', '.site-footer']) {
         const brand = page.locator(`${where} .brand`);
         await brand.scrollIntoViewIfNeeded();
@@ -198,7 +200,7 @@ test.describe('the Korean page', () => {
     await expect(page.getByRole('link', { name: 'Works (일본어) (지난 방문 이후 업데이트됨)', exact: true })).toHaveCount(3);
   });
 
-  for (const width of [320, 390, 560, 768, 1280]) {
+  for (const width of [320, 360, 390, 560, 768, 1280]) {
     test(`its longer bar fits at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(KO_WORK);
@@ -207,12 +209,21 @@ test.describe('the Korean page', () => {
         overflow: document.documentElement.scrollWidth - innerWidth,
         rows: new Set([...document.querySelectorAll('.site-header nav a')].map((a) => Math.round(a.getBoundingClientRect().top))).size,
         heights: [...document.querySelectorAll('.site-header nav a')].map((a) => Math.round(a.getBoundingClientRect().height)),
+        // How many lines each label is set in
+        lines: [...document.querySelectorAll('.site-header nav a')].map((a) => {
+          const range = document.createRange();
+          range.selectNodeContents(a);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        }),
         brand: document.querySelector('.site-header .brand').getBoundingClientRect().width,
         right: Math.max(...[...document.querySelectorAll('.site-header a')].map((a) => a.getBoundingClientRect().right)),
       }));
       expect(m.overflow).toBe(0);
-      // One row of items, none of them wrapped inside, the wordmark not squeezed
-      expect(m.rows).toBe(1);
+      // No label is broken inside ("Works (ja)" stays one piece), the wordmark is not squeezed
+      expect(m.lines).toEqual([1, 1, 1, 1]);
+      // One row of items. At 320px that holds with a few pixels to spare with this machine's fonts, and
+      // the bar is built to fold into a second row where a font runs wider: asserted from 360px up.
+      if (width >= 360) expect(m.rows).toBe(1);
       expect(new Set(m.heights).size).toBe(1);
       expect(m.heights[0]).toBeLessThanOrEqual(52);
       expect(m.brand).toBeGreaterThan(80);
@@ -336,8 +347,10 @@ test.describe('theme', () => {
 test.describe('update marks', () => {
   test('first visit: no mark, no legend', async ({ page }) => {
     await page.goto('/works/');
-    // The marks are set from an idle callback (2s at the latest)
-    await page.waitForTimeout(2500);
+    // The marks are set from an idle callback. The script first notes this session's baseline (empty on
+    // a first visit) and, finding none, stops there: once the note exists, no mark will come.
+    await page.waitForFunction(() => sessionStorage.getItem('yx:prevVisit') !== null);
+    expect(await page.evaluate(() => sessionStorage.getItem('yx:prevVisit'))).toBe('');
     await expect(page.locator('a[data-updated="true"]')).toHaveCount(0);
     await expect(page.locator('[data-updated-legend]')).toBeHidden();
   });
@@ -538,9 +551,21 @@ test.describe('small screens', () => {
     const nav = () =>
       page.evaluate(() => {
         const links = [...document.querySelectorAll('.site-header nav a')].map((a) => a.getBoundingClientRect());
-        return { height: document.querySelector('.site-header nav').getBoundingClientRect().height, rows: new Set(links.map((r) => Math.round(r.top))).size, right: Math.max(...links.map((r) => r.right)) };
+        const header = document.querySelector('.site-header');
+        return {
+          height: document.querySelector('.site-header nav').getBoundingClientRect().height,
+          rows: new Set(links.map((r) => Math.round(r.top))).size,
+          right: Math.max(...links.map((r) => r.right)),
+          // Where the bar's content ends: its right edge less its padding
+          edge: header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight),
+        };
       });
-    expect(await nav()).toEqual({ height: 44, rows: 1, right: 374 });
+    await page.evaluate(() => document.fonts.ready);
+    const atDefault = await nav();
+    expect(atDefault.rows).toBe(1);
+    expect(atDefault.height).toBeGreaterThanOrEqual(44);
+    // The last item ends at the content edge (half a pixel for the rounding of the spread)
+    expect(atDefault.right).toBeLessThanOrEqual(atDefault.edge + 0.5);
     // The browser's text size at 200%: the root font size doubles
     await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
     await expect.poll(async () => (await nav()).rows).toBeGreaterThan(1);
@@ -554,21 +579,35 @@ test.describe('small screens', () => {
     // How far the widest switch reaches past the footer's column, and how many rows its labels take
     const switches = () =>
       page.evaluate(() => {
-        const column = document.querySelector('.site-footer').getBoundingClientRect().right;
+        const column = Math.min(document.querySelector('.site-footer').getBoundingClientRect().right, document.querySelector('.foot-controls').getBoundingClientRect().right);
         const segs = [...document.querySelectorAll('.foot-controls .seg')];
         const rows = (seg) => new Set([...seg.children].map((el) => Math.round(el.getBoundingClientRect().top))).size;
         return { past: Math.max(...segs.map((seg) => seg.getBoundingClientRect().right)) - column, rows: segs.map(rows) };
       });
+    const rootSize = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    await page.evaluate(() => document.fonts.ready);
     const atDefault = await switches();
     expect(atDefault.rows).toEqual([1, 1]);
     expect(atDefault.past).toBeLessThanOrEqual(0);
-    // 200% is what WCAG 1.4.4 asks for; 250% stands in for a machine whose fonts run wider than this one's
-    for (const size of ['200%', '250%']) {
-      await page.evaluate((s) => (document.documentElement.style.fontSize = s), size);
-      const { past, rows } = await switches();
-      expect(past, `switches at ${size}`).toBeLessThanOrEqual(0);
-      expect(rows[1], `theme switch rows at ${size}`).toBeGreaterThan(1);
+    // 200% is what WCAG 1.4.4 asks for; 250% stands in for a machine whose fonts run wider than this one's.
+    // Whether the labels still fit one row there depends on the fonts: what must hold is that no switch
+    // reaches past the footer's column.
+    const base = await rootSize();
+    for (const size of [200, 250]) {
+      await page.evaluate((s) => (document.documentElement.style.fontSize = `${s}%`), size);
+      await expect.poll(rootSize).toBe((base * size) / 100);
+      expect((await switches()).past, `switches at ${size}%`).toBeLessThanOrEqual(0);
     }
+    // The wrap itself, whatever the fonts: back at the default size, the row is made narrower than the
+    // theme switch is wide. Its labels must take a second row inside the frame.
+    await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await expect.poll(rootSize).toBe(base);
+    await page.evaluate(() => {
+      const row = document.querySelector('.foot-controls');
+      row.style.width = `${row.querySelector('[data-theme-switch]').getBoundingClientRect().width - 8}px`;
+    });
+    await expect.poll(async () => (await switches()).rows[1]).toBeGreaterThan(1);
+    expect((await switches()).past).toBeLessThanOrEqual(0);
   });
 });
 
