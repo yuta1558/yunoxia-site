@@ -1,0 +1,134 @@
+// Reading pages: long tokens, tables, print, forced colours, the links on About and the English line on the 404 page.
+import { readdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+const TOKEN = 'printer.configfile.settings.bltouch.sensor_pin_with_a_very_long_option_name';
+const POST = '/log/2026-10-18-renewal-start/';
+const RGB = { paperInk: 'rgb(18, 18, 17)', paperPen: 'rgb(31, 61, 255)' };
+
+const pageWidth = (page) => page.evaluate(() => document.documentElement.scrollWidth);
+
+test.describe('long tokens on a phone', () => {
+  const cases = [
+    ['/about/', '.prose > p'],
+    ['/about/', '.prose li'],
+    [POST, '.article-head h1'],
+    [POST, '.breadcrumb [aria-current]'],
+    [POST, '.sheet-strip > :last-child'],
+    [POST, '.article-pager__title'],
+    ['/log/', '.logs li a span'],
+    ['/log/', '.intro'],
+    ['/research/', '.prose h2'],
+  ];
+  for (const width of [320, 390]) {
+    for (const [path, selector] of cases) {
+      test(`${path} ${selector} wraps at ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(path);
+        await page.locator(selector).first().evaluate((el, token) => (el.textContent = token), TOKEN);
+        expect(await pageWidth(page)).toBe(width);
+      });
+    }
+  }
+
+  test('a contents row and a code block inside a list item do not widen the page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(POST);
+    await page.evaluate((token) => {
+      const body = document.querySelector('.article-body');
+      body.insertAdjacentHTML('afterbegin', `<ul><li><pre><code>${token}${token}</code></pre></li></ul>`);
+      body.insertAdjacentHTML('beforebegin', `<aside class="toc"><nav><a href="#x"><span>01</span>${token}</a></nav></aside>`);
+    }, TOKEN);
+    expect(await pageWidth(page)).toBe(390);
+  });
+
+  test('cards and the top page keep their own line breaks', async ({ page }) => {
+    await page.goto('/');
+    expect(await page.locator('.card').first().evaluate((el) => getComputedStyle(el).overflowWrap)).toBe('normal');
+  });
+});
+
+test('a wide table scrolls in its own box on a phone and keeps its words whole', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/about/');
+  const box = await page.evaluate(() => {
+    const row = (tag, cells) => `<tr>${cells.map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`;
+    document.querySelector('.prose').insertAdjacentHTML(
+      'beforeend',
+      `<table><thead>${row('th', ['Setting', 'Before', 'After', 'Unit', 'Nozzle', 'Result'])}</thead><tbody>${row('td', ['sensor_pin_up_mode', '0.6180', '0.2000', 'mm³/s', 'brass', 'stable'])}</tbody></table>`,
+    );
+    const table = document.querySelector('.prose table');
+    return { client: table.clientWidth, scroll: table.scrollWidth, page: document.documentElement.scrollWidth, wrap: getComputedStyle(table.querySelector('td')).overflowWrap };
+  });
+  expect(box.page).toBe(320);
+  expect(box.scroll).toBeGreaterThan(box.client);
+  expect(box.wrap).toBe('break-word');
+});
+
+test('contents rows are at least 44px tall', async ({ page }) => {
+  await page.goto(POST);
+  const height = await page.evaluate(() => {
+    document.querySelector('.article-body').insertAdjacentHTML('beforebegin', '<aside class="toc"><nav><a href="#x"><span>01</span>Row</a></nav></aside>');
+    return document.querySelector('.toc a').getBoundingClientRect().height;
+  });
+  expect(height).toBeGreaterThanOrEqual(44);
+});
+
+test('list dashes are drawn but not read aloud', async ({ page }) => {
+  await page.goto('/about/');
+  expect(await page.locator('.prose li').first().evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"—" / ""');
+  expect(await page.locator('.prose ul').first().ariaSnapshot()).not.toContain('—');
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`print from the ${theme} theme is ink on paper, without the controls`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+    await page.goto('/works/lpd8-dmx-kit/');
+    await page.emulateMedia({ media: 'print' });
+    // Colours have a transition: wait for the final value
+    await expect(page.locator('body')).toHaveCSS('color', RGB.paperInk);
+    await expect(page.locator('.work-steps')).toHaveCSS('color', RGB.paperInk);
+    await expect(page.locator('.work-steps__label').first()).toHaveCSS('color', RGB.paperPen);
+    for (const hidden of ['.site-header nav', '.foot-controls']) await expect(page.locator(hidden).first()).toBeHidden();
+    await expect(page.locator('.site-header .brand')).toBeVisible();
+
+    await page.goto(POST);
+    await expect(page.locator('.article-body')).toHaveCSS('color', RGB.paperInk);
+    await expect(page.locator('.article-pager')).toBeHidden();
+  });
+}
+
+test('forced colours keep the heavy rules', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await page.goto('/works/lpd8-dmx-kit/');
+  const [rule, ground] = await page
+    .locator('.rule-draw')
+    .first()
+    .evaluate((el) => [getComputedStyle(el, '::before').backgroundColor, getComputedStyle(document.body).backgroundColor]);
+  expect(rule).not.toBe(ground);
+});
+
+for (const [path, links] of [
+  ['/about/', ['/works/', '/works/bltouch-troubleshooting/', '/research/', '/works/hevort-lite/', '/en/', '/ko/works/bltouch-troubleshooting/']],
+  ['/en/about/', ['/en/works/', '/en/works/bltouch-troubleshooting/', '/en/research/', '/en/works/hevort-lite/', '/', '/ko/works/bltouch-troubleshooting/']],
+]) {
+  test(`${path} links its claims to their proof`, async ({ page, request }) => {
+    await page.goto(path);
+    const hrefs = await page.locator('main a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    expect(hrefs).toEqual(links);
+    for (const href of hrefs) expect((await request.get(href)).status(), href).toBe(200);
+  });
+}
+
+test('About says one page is in Korean: update the sentence when a second one appears', () => {
+  expect(readdirSync('src/content/ko/works').filter((f) => f.endsWith('.md'))).toEqual(['bltouch-troubleshooting.md']);
+});
+
+test('the 404 page has a way back in English', async ({ page }) => {
+  const res = await page.goto('/en/no-such-page/');
+  expect(res?.status()).toBe(404);
+  const line = page.locator('main p[lang="en"]');
+  await expect(line).toContainText("This layer isn't printed yet.");
+  await expect(line.getByRole('link', { name: 'English top page' })).toHaveAttribute('href', '/en/');
+  await expect(line.getByRole('link', { name: 'see the work' })).toHaveAttribute('href', '/en/works/');
+});
