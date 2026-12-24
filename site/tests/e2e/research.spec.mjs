@@ -105,13 +105,16 @@ for (const { path, links, nav, finding, method } of PAGES) {
             overlapping: texts.flatMap(([a, p], i) =>
               texts
                 .slice(i + 1)
-                .filter(([, q]) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom)
+                // 1px of slack, as above: line boxes touch before the figures in them do
+                .filter(([, q]) => p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1)
                 .map(([b]) => `${a} | ${b}`),
             ),
           };
         }),
       );
       for (const p of panels) {
+        // From the declared size and the figure's width, not from glyphs. At 320px it holds in a browser whose
+        // scrollbar takes no room (phones, headless Chromium); a classic 15px one leaves 10.9
         expect(p.px).toBeGreaterThanOrEqual(11.5);
         expect(p.outside).toEqual([]);
         expect(p.overlapping).toEqual([]);
