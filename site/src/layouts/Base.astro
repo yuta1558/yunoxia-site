@@ -548,6 +548,12 @@ const structured = [
       align-items: flex-start;
     }
 
+    /* The update legend takes its own line under the row, so nothing already drawn moves when it appears */
+    .foot-legend {
+      order: 1;
+      flex-basis: 100%;
+    }
+
     /* Touch: each footer link is a row 44px tall and at least as wide */
     .foot-nav a,
     .foot-links a {
