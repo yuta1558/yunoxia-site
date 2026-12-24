@@ -350,6 +350,40 @@ test.describe('forced colours', () => {
       for (const fill of off) expect(fill).not.toBe(on[0]);
     }
   });
+
+  // A painted background is dropped in forced colours: the dot would be the page colour on the page, and
+  // the footer legend would explain a mark nobody can see. (Playwright switches the media query only and
+  // does not repaint, so this reads the colour the rule asks for; the repaint was checked by hand with
+  // Chromium's --force-high-contrast.)
+  for (const [path, kind] of [
+    ['/works/', 'a card, where the dot follows the title'],
+    ['/log/', 'a plain link'],
+  ]) {
+    test(`the update dot takes the text colour: ${kind}`, async ({ page }) => {
+      await seedLastVisit(page);
+      await page.emulateMedia({ forcedColors: 'active' });
+      await page.goto(path);
+      await expect(page.locator('main a[data-updated="true"]').first()).toBeVisible({ timeout: 10_000 });
+      const c = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('span'));
+        probe.style.cssText = 'color: CanvasText; background-color: Canvas';
+        const { color: text, backgroundColor: ground } = getComputedStyle(probe);
+        probe.remove();
+        const a = document.querySelector('main a[data-updated="true"]');
+        return {
+          text,
+          ground,
+          badge: !!a.querySelector('[data-badge]'),
+          link: getComputedStyle(a.querySelector('[data-badge]') ?? a, '::after').backgroundColor,
+          legend: getComputedStyle(document.querySelector('[data-updated-legend] .updated-dot')).backgroundColor,
+        };
+      });
+      expect(c.badge).toBe(path === '/works/');
+      expect(c.text).not.toBe(c.ground);
+      expect(c.link).toBe(c.text);
+      expect(c.legend).toBe(c.text);
+    });
+  }
 });
 
 test.describe('small screens', () => {
