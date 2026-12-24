@@ -244,16 +244,20 @@ test.describe('update marks', () => {
     await expect(page.locator('[data-updated-legend]')).toBeHidden();
   });
 
-  for (const [path, note, legend] of [
-    ['/works/', '（前回の訪問のあとに更新）', '前回の訪問のあとに更新'],
-    ['/en/works/', '(updated since your last visit)', 'Updated since your last visit'],
+  for (const [path, lang, note, legend] of [
+    ['/works/', 'ja', '（前回の訪問のあとに更新）', '前回の訪問のあとに更新'],
+    ['/en/works/', 'en', '(updated since your last visit)', 'Updated since your last visit'],
   ]) {
     test(`${path}: a marked link says why, and the footer explains the dot`, async ({ page }) => {
       await seedLastVisit(page);
       await page.goto(path);
       const marked = page.locator('main a[data-updated="true"]');
       await expect(marked.first()).toBeVisible({ timeout: 10_000 });
-      for (const a of await marked.all()) await expect(a.locator('[data-updated-note]')).toHaveText(note);
+      for (const a of await marked.all()) {
+        await expect(a.locator('[data-updated-note]')).toHaveText(note);
+        // The note is in the page's language whatever the link's own: it says so itself
+        await expect(a.locator('[data-updated-note]')).toHaveAttribute('lang', lang);
+      }
       // Hidden from sight, present for a screen reader
       expect(await marked.first().locator('[data-updated-note]').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
       const key = page.locator('[data-updated-legend]');
@@ -277,6 +281,50 @@ test.describe('update marks', () => {
     await expect(page.locator('a[data-updated="true"]').first()).toBeVisible({ timeout: 10_000 });
     // The page is in updates.json, and its skip link points at the page itself
     await expect(page.locator('a.skip')).not.toHaveAttribute('data-updated', 'true');
+  });
+
+  // The language links of a page with other versions lead to the page itself in another language. That
+  // version being newer than the last visit is no news about the page the visitor is reading.
+  const versionLinks = '.site-header a.lang, .foot-controls .seg a';
+
+  for (const path of ['/works/bltouch-troubleshooting/', '/en/works/bltouch-troubleshooting/']) {
+    test(`${path}: the other versions of the page are not marked`, async ({ page }) => {
+      await seedLastVisit(page);
+      await page.goto(path);
+      // Every mark is set in one pass: once a card in main has its mark, the pass is over
+      await expect(page.locator('main a[data-updated="true"]').first()).toBeVisible({ timeout: 10_000 });
+      const links = page.locator(versionLinks);
+      await expect(links).toHaveCount(4);
+      for (const a of await links.all()) {
+        await expect(a).toHaveAttribute('rel', 'alternate');
+        await expect(a).not.toHaveAttribute('data-updated', 'true');
+        await expect(a.locator('[data-updated-note]')).toHaveCount(0);
+      }
+      // No note anywhere sits in a language other than its own
+      const strays = await page.locator('[data-updated-note]').evaluateAll((els) => els.filter((el) => el.lang !== document.documentElement.lang).length);
+      expect(strays).toBe(0);
+    });
+  }
+
+  test('the Korean page: nothing but its other versions is newer, so no mark and no legend', async ({ page }) => {
+    await seedLastVisit(page);
+    // The marks are set once the page has read updates.json. Wait for that answer, then let the page
+    // read the file once more: by the time the second reading is done, the first has been handled.
+    const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/updates.json');
+    await page.goto(KO_WORK);
+    await (await answered).finished();
+    const updates = await page.evaluate(() => fetch('/updates.json').then((r) => r.json()));
+    // The case this test is about: both other versions are in the file
+    expect(Object.keys(updates)).toEqual(expect.arrayContaining(['/works/bltouch-troubleshooting/', '/en/works/bltouch-troubleshooting/']));
+    await expect(page.locator(versionLinks)).toHaveCount(4);
+    await expect(page.locator('a[data-updated="true"]')).toHaveCount(0);
+    await expect(page.locator('[data-updated-note]')).toHaveCount(0);
+    await expect(page.locator('[data-updated-legend]')).toBeHidden();
+  });
+
+  test('a language link that is not a version of the page is a place to go, and carries no rel', async ({ page }) => {
+    await page.goto('/log/');
+    for (const a of await page.locator(versionLinks).all()) await expect(a).not.toHaveAttribute('rel', /alternate/);
   });
 });
 

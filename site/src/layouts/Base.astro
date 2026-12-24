@@ -57,10 +57,12 @@ const alternates = others.length
 // The language link is always there, in the header and in the footer switch. A page with other versions
 // lists every one of them. A page without (Log, its posts, 404) links to the other language's top page,
 // and the hidden text says so; that page is not a translation, so it adds no hreflang alternate above.
+// A link to a version of the page says so with rel="alternate": the update marks (src/bead/updates.ts)
+// pass over it as they pass over the page's own links.
 const elsewhere = lang === 'ja' ? 'en' : 'ja';
 const langLinks = others.length
-  ? others.map((l) => ({ lang: l, href: versions[l]!, label: versionLabel[l] }))
-  : [{ lang: elsewhere, href: localPath(elsewhere, '/'), label: topLabel[elsewhere] }];
+  ? others.map((l) => ({ lang: l, href: versions[l]!, label: versionLabel[l], rel: 'alternate' }))
+  : [{ lang: elsewhere, href: localPath(elsewhere, '/'), label: topLabel[elsewhere], rel: undefined }];
 // Korean has no top page: the wordmark leads to the Japanese one
 const home = localPath(lang, '/');
 const homeLang = langOf(home) === lang ? undefined : langOf(home);
@@ -175,7 +177,7 @@ const structured = [
         </ul>
       </nav>
       {langLinks.map((l) => (
-        <a class="lang" href={l.href} hreflang={l.lang} lang={l.lang}>
+        <a class="lang" href={l.href} hreflang={l.lang} lang={l.lang} rel={l.rel}>
           {l.lang.toUpperCase()}<span class="sr-only"> — {l.label}</span>
         </a>
       ))}
@@ -209,7 +211,7 @@ const structured = [
                 {l.toUpperCase()}<span class="sr-only"> — {currentLabel[l]}</span>
               </span>
             ) : link ? (
-              <a href={link.href} hreflang={l} lang={l}>
+              <a href={link.href} hreflang={l} lang={l} rel={link.rel}>
                 {l.toUpperCase()}<span class="sr-only"> — {link.label}</span>
               </a>
             ) : null;
