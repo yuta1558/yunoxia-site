@@ -195,3 +195,66 @@ test('the 404 page has a way back in English', async ({ page }) => {
   await expect(line.getByRole('link', { name: 'English top page' })).toHaveAttribute('href', '/en/');
   await expect(line.getByRole('link', { name: 'see the work' })).toHaveAttribute('href', '/en/works/');
 });
+
+// The English line is the secondary one: smaller, muted, and no wider than the Japanese block above it.
+// No pixel literal: every value is read from the page (max-width and font-size resolve from em and rem, not from glyphs).
+for (const width of [320, 390, 1280]) {
+  test(`the 404 page sets its English line below the Japanese text at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/no-such-page/');
+    await page.evaluate(() => document.fonts.ready);
+    const m = await page.evaluate(() => {
+      const style = (el) => getComputedStyle(el);
+      const ja = document.querySelector('.missing__text');
+      const en = document.querySelector('.missing__en');
+      const muted = document.createElement('span');
+      muted.style.color = 'var(--muted)';
+      document.body.append(muted);
+      return {
+        jaMax: parseFloat(style(ja).maxWidth),
+        enMax: parseFloat(style(en).maxWidth),
+        enWidth: en.getBoundingClientRect().width,
+        jaSize: parseFloat(style(ja).fontSize),
+        enSize: parseFloat(style(en).fontSize),
+        jaColor: style(ja).color,
+        enColor: style(en).color,
+        muted: style(muted).color,
+        // The two Japanese sentences break between them, never inside one
+        sentences: [...ja.querySelectorAll(':scope > span')].map((span) => Math.round(span.getBoundingClientRect().height / parseFloat(style(span).lineHeight))),
+        loose: [...ja.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).length,
+        page: document.documentElement.scrollWidth,
+      };
+    });
+    expect(m.enMax).toBeLessThanOrEqual(m.jaMax);
+    expect(m.enWidth).toBeLessThanOrEqual(m.jaMax);
+    expect(m.enSize).toBeLessThan(m.jaSize);
+    expect(m.enColor).toBe(m.muted);
+    expect(m.jaColor).not.toBe(m.muted);
+    // Two sentences and nothing outside them. Each is one line where a sentence is sure to fit: at 320 px that
+    // rests on glyph widths (about 20 px to spare), so there the test only asks for no sideways scroll.
+    expect(m.sentences).toHaveLength(2);
+    expect(m.loose).toBe(0);
+    if (width >= 390) expect(m.sentences).toEqual([1, 1]);
+    expect(m.page).toBe(width);
+  });
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`the muted English line of the 404 page keeps 4.5:1 in the ${theme} theme`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+    await page.goto('/no-such-page/');
+    const ratio = await page.locator('.missing__en').evaluate((el) => {
+      const rgb = (c) => c.match(/[\d.]+/g).map(Number);
+      const lum = ([r, g, b]) => {
+        const [R, G, B] = [r, g, b].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+      };
+      // The ground is the first painted background above the line
+      let ground = el;
+      while (ground && rgb(getComputedStyle(ground).backgroundColor)[3] === 0) ground = ground.parentElement;
+      const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(rgb(getComputedStyle(ground ?? document.documentElement).backgroundColor))];
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+}

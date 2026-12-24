@@ -20,7 +20,8 @@ import Base from '../layouts/Base.astro';
     <div class="missing__copy">
       <p class="eyebrow">Error 404 · Page not found</p>
       <h1 class="page-title phrases"><span>この層は、</span><br /><span>まだ積まれていない。</span></h1>
-      <p class="missing__text">ページが移動したか、URL が違う。作ったものの一覧から探せる。</p>
+      {/* Two sentences: the line breaks between them, not inside one */}
+      <p class="missing__text phrases"><span>ページが移動したか、URL が違う。</span><span>作ったものの一覧から探せる。</span></p>
       <p class="missing__actions">
         <a class="btn btn--dark" href="/">トップに戻る</a>
         <a class="btn btn--line" href="/works/">作ったものを見る</a>
@@ -94,11 +95,14 @@ import Base from '../layouts/Base.astro';
     gap: var(--space-3);
   }
 
+  /* The secondary line: smaller, muted, and no wider than the Japanese text above it */
   .missing__en {
-    max-width: 34em;
+    max-width: 28em;
     font-family: var(--font-sans);
+    font-size: 0.95rem;
     line-height: 1.7;
     letter-spacing: 0;
+    color: var(--muted);
   }
 
   /* Links in running text: the underline of .prose a (WCAG 1.4.1) */
