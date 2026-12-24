@@ -135,9 +135,9 @@ npx wrangler pages dev                         # http://localhost:8788/admin/
 
 `wrangler.toml`、`.dev.vars`、`.wrangler/` はコミットしない。
 
-Functions と `_redirects` の動き（前後リンク、リダイレクト、HEAD、下書き、URL のオリジン）は `npm run test:pages` で確かめる（先に `npm run build`）。一時フォルダーに `wrangler.toml.example` の写しと、マイグレーションと `tests/fixtures/posts.json`（公開 2 本と下書き 1 本）から作ったローカル D1 を置き、空いているポートで `wrangler pages dev` を立ててテストを流し、終わったら止めてフォルダーごと消す。`site/` にある自分の `wrangler.toml`、`.dev.vars`、`.wrangler/` は読まないし触らない。
+Functions と `_redirects` の動き（前後リンク、リダイレクト、HEAD、下書き、URL のオリジン）は `npm run test:pages` で確かめる（先に `npm run build`）。一時フォルダーに `wrangler.toml.example` の写しと、マイグレーションと `tests/fixtures/posts.json`（公開 2 本と下書き 1 本）から作ったローカル D1 を置き、空いているポートで `wrangler pages dev` を立ててテストを流し、終わったら止めてフォルダーごと消す。`site/` にある自分の `wrangler.toml`、`.dev.vars`、`.wrangler/` は読まないし触らない。CI でも e2e のあとに走る。
 
-上の手順で立てた自分のサーバーに対して流すなら `PAGES_URL=http://localhost:8788 npx playwright test tests/e2e/log.spec.mjs`（公開済みの記事が 1 本以上要る）。`PAGES_URL` がなければ該当のテストはスキップされる（CI も同じ）。
+上の手順で立てた自分のサーバーに対して流すなら `PAGES_URL=http://localhost:8788 npx playwright test tests/e2e/log.spec.mjs`（公開済みの記事が 1 本以上要る）。`PAGES_URL` がなければ該当のテストはスキップされる（`npm run test:e2e` だけでは走らない）。
 
 ### 4-6. Claude（CLI）から書く
 
