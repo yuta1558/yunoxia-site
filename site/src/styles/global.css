@@ -738,11 +738,11 @@ html .prose[lang='ko'] > p {
 
 .article-layout {
   display: flex;
-  flex-wrap: wrap-reverse;
-  /* wrap-reverse swaps the cross axis, so flex-start would sink the contents to the line's bottom;
-     start keeps them at the top beside the body */
+  /* The contents come first in the markup: above the body on phones, and focused and read there.
+     row-reverse puts them on the right where both fit in one row. */
+  flex-flow: row-reverse wrap;
+  justify-content: flex-end;
   align-items: flex-start;
-  align-items: start;
   gap: var(--space-12);
   padding-block: clamp(32px, 6vw, 64px);
 }

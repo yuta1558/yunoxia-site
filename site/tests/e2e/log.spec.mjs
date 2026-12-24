@@ -1,0 +1,138 @@
+// Log posts and breadcrumbs of the built site (dist/), and, with PAGES_URL set to a Pages dev server of
+// this checkout with published posts in its local D1 (npx wrangler pages dev, see DEPLOY.md), the parts
+// that Functions and _redirects add. Without PAGES_URL those are skipped: astro preview runs neither.
+import { expect, test } from '@playwright/test';
+import { readFileSync, readdirSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
+import { newestArchiveEntry, postEntry, withNextEntry } from '../../functions/_lib/pager.js';
+import { tocMarkup } from '../../src/lib/toc.mjs';
+
+const routes = readdirSync('dist')
+  .filter((f) => /^sitemap-\d+\.xml$/.test(f))
+  .flatMap((f) => [...readFileSync(`dist/${f}`, 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname));
+const details = routes.filter((p) => /\/(works|log)\/[^/]+\/$/.test(p));
+
+/** The visible trail and the BreadcrumbList of the open page, in the same shape */
+const trails = (page) =>
+  page.evaluate(() => {
+    const lists = [...document.querySelectorAll('script[type="application/ld+json"]')]
+      .map((s) => JSON.parse(s.textContent))
+      .filter((d) => d['@type'] === 'BreadcrumbList');
+    return {
+      count: lists.length,
+      visible: [...document.querySelectorAll('.breadcrumb a, .breadcrumb [aria-current]')].map((e) => [e.textContent, e.getAttribute('href')]),
+      data: lists[0]?.itemListElement.map((i) => [i.name, i.item ? new URL(i.item).pathname : null]),
+    };
+  });
+
+test('works and log posts: the BreadcrumbList is the visible breadcrumb', async ({ page }) => {
+  expect(details.length).toBeGreaterThan(8);
+  for (const path of details) {
+    await page.goto(path);
+    const { count, visible, data } = await trails(page);
+    expect(count, path).toBe(1);
+    expect(visible.length, path).toBe(3);
+    expect(data, path).toEqual(visible);
+  }
+});
+
+// The markup the Functions read and extend: pager.js must still understand what the build writes
+test('the bridge between the archive and the CMS posts fits the built pages', () => {
+  const entry = newestArchiveEntry(readFileSync('dist/log/index.html', 'utf8'));
+  const newest = routes.filter((p) => /^\/log\/\d/.test(p)).sort().at(-1);
+  expect(entry?.href).toBe(newest);
+  expect(entry.titleHtml).not.toBe('');
+  const html = readFileSync(`dist${newest}index.html`, 'utf8');
+  expect(withNextEntry(html, postEntry({ slug: 'a', title: 'T', published_at: '2027-01-01T00:00:00Z' }))).toContain('href="/log/p/a/"');
+});
+
+/** Contents first in the markup; above the body on phones, to its right at the top where both fit */
+async function expectContentsPlaced(page) {
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [toc, body] = await page.locator('.article-layout > *').evaluateAll((els) =>
+      els.map((e) => ({ name: e.className, ...e.getBoundingClientRect().toJSON() })),
+    );
+    expect(toc.name).toBe('toc');
+    if (width === 1280) {
+      expect(toc.left).toBeGreaterThanOrEqual(body.right);
+      expect(Math.abs(toc.top - body.top)).toBeLessThan(1);
+    } else {
+      expect(toc.bottom).toBeLessThanOrEqual(body.top);
+      expect(Math.abs(toc.left - body.left)).toBeLessThan(1);
+    }
+  }
+}
+
+test('contents placed before the body: above it on phones, beside it on wide screens', async ({ page }) => {
+  // No archive entry has two sections, so the block is put in by hand
+  await page.goto('/log/2026-10-18-renewal-start/');
+  await page.locator('.article-body').evaluate((el, toc) => el.insertAdjacentHTML('beforebegin', toc), tocMarkup([{ id: 'a', html: 'A' }, { id: 'b', html: 'B' }]));
+  await expectContentsPlaced(page);
+});
+
+test.describe('on a Pages dev server', () => {
+  const base = process.env.PAGES_URL;
+  test.skip(!base, 'PAGES_URL is not set');
+  test.use({ baseURL: base });
+
+  /** Paths of the published posts, newest first */
+  const posts = async (request) =>
+    [...(await (await request.get('/sitemap-posts.xml')).text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+
+  test('the pager is one chain from the newest post to the oldest archive entry', async ({ page, request }) => {
+    const archive = routes.filter((p) => /^\/log\/\d/.test(p)).sort().reverse();
+    const chain = [...(await posts(request)), ...archive];
+    expect(chain.length).toBeGreaterThan(archive.length);
+    for (const [i, path] of chain.entries()) {
+      await page.goto(path);
+      const links = await page.locator('.article-pager a').evaluateAll((els) => els.map((e) => [e.className, e.getAttribute('href')]));
+      expect(links, path).toEqual([
+        ...(chain[i + 1] ? [['', chain[i + 1]]] : []),
+        ...(chain[i - 1] ? [['article-pager__next', chain[i - 1]]] : []),
+      ]);
+    }
+  });
+
+  test('a long post: contents first after the head, in the markup and with the keyboard', async ({ page, request }) => {
+    for (const path of await posts(request)) {
+      await page.goto(path);
+      expect((await trails(page)).data, path).toEqual((await trails(page)).visible);
+      if (!(await page.locator('.toc').count())) continue;
+      await expectContentsPlaced(page);
+      await page.setViewportSize({ width: 390, height: 900 });
+      await page.locator('.article-head a').last().focus();
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.activeElement === document.querySelector('.toc a')), path).toBe(true);
+    }
+  });
+
+  test('no parent level is a 404, and a post has one address', async ({ request }) => {
+    const expected = {
+      '/log/p': [301, '/log/'], '/log/p/': [301, '/log/'],
+      '/en/log': [302, '/log/'], '/en/log/': [302, '/log/'],
+      '/ko': [302, '/'], '/ko/': [302, '/'],
+      '/ko/works': [302, '/works/'], '/ko/works/': [302, '/works/'],
+    };
+    const [post] = await posts(request);
+    expected[post.slice(0, -1)] = [308, post];
+    for (const [path, [status, to]] of Object.entries(expected)) {
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect([res.status(), res.headers().location], path).toEqual([status, to]);
+    }
+    expect((await request.get('/log/p/no-such-post', { maxRedirects: 0 })).status()).toBe(404);
+  });
+
+  test('a post served on another host still names yunoxia.one', async ({ request }) => {
+    const [path] = await posts(request);
+    const html = await new Promise((resolve, reject) => {
+      httpRequest(new URL(path, base), { headers: { Host: 'yunoxia-next.pages.dev' } }, (res) => {
+        let body = '';
+        res.setEncoding('utf8').on('data', (d) => (body += d)).on('end', () => resolve(body));
+      }).on('error', reject).end();
+    });
+    expect(html).toContain(`<link rel="canonical" href="https://yunoxia.one${path}">`);
+    expect(html).toContain(`"url":"https://yunoxia.one${path}"`);
+    expect(html).not.toContain('pages.dev');
+  });
+});

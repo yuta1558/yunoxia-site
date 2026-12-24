@@ -5,7 +5,7 @@ import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import { withFullStop } from '../../lib/headline.mjs';
 import { excerpt } from '../../lib/excerpt.mjs';
-import { blogPosting } from '../../lib/jsonld.mjs';
+import { blogPosting, breadcrumbList } from '../../lib/jsonld.mjs';
 import { tocFromText, tocMarkup } from '../../lib/toc.mjs';
 import { breadcrumbMarkup } from '../../lib/breadcrumb.mjs';
 
@@ -20,11 +20,11 @@ export async function getStaticPaths() {
 const { entry, prev, next } = Astro.props;
 const { Content, headings } = await render(entry);
 const fmt = (d: Date) => d.toISOString().slice(0, 10).replaceAll('-', '.');
-const crumbs = breadcrumbMarkup([
+const trail = [
   { label: 'yunoxia', href: '/' },
   { label: 'Log', href: '/log/' },
   { label: entry.data.title },
-]);
+];
 const toc = tocMarkup(tocFromText(headings.filter((h) => h.depth === 2)));
 
 // Description: the first paragraph as plain text (also used by the RSS feed)
@@ -35,12 +35,15 @@ const description = excerpt(entry.body) || undefined;
   title={entry.data.title}
   description={description}
   ogType="article"
-  jsonLd={blogPosting({ title: entry.data.title, date: entry.data.date, url: new URL(Astro.url.pathname, Astro.site), description })}
+  jsonLd={[
+    blogPosting({ title: entry.data.title, date: entry.data.date, url: new URL(Astro.url.pathname, Astro.site), description }),
+    breadcrumbList(trail, Astro.site),
+  ]}
 >
   <article class="article">
     <header class="article-head grid-paper">
       <div class="wrap article-head__in">
-        <Fragment set:html={crumbs} />
+        <Fragment set:html={breadcrumbMarkup(trail)} />
         <p class="sheet-strip meta">
           <span><time datetime={entry.data.date.toISOString()}>{fmt(entry.data.date)}</time></span>
           {entry.data.tags.length > 0 && <span>{entry.data.tags.join(' · ')}</span>}
@@ -49,10 +52,10 @@ const description = excerpt(entry.body) || undefined;
       </div>
     </header>
     <div class="wrap article-layout">
+      <Fragment set:html={toc} />
       <div class="prose article-body">
         <Content />
       </div>
-      <Fragment set:html={toc} />
     </div>
     {(prev || next) && (
       <nav class="wrap article-pager" aria-label="前後の記事">
