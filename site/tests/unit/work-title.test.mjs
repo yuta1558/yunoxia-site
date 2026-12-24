@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { headlinePhrases, joinPhrases, phrasesProblem } from '../../src/lib/work-title.mjs';
-import { worksFiles } from './helpers/works.mjs';
+import { readPhrases, worksFiles } from './helpers/works.mjs';
 
 test('without a title, phrases join flush in Japanese and with spaces otherwise', () => {
   assert.equal(joinPhrases(['BLTouch トラブル', 'シューティング', '（多言語）'], 'ja'), 'BLTouch トラブルシューティング（多言語）');
@@ -31,8 +31,20 @@ test('the h1 gets the full stop of the title in its last phrase', () => {
   assert.deepEqual(headlinePhrases('進み具合の記録。', ['進み具合の', '記録。'], 'ja'), ['進み具合の', '記録。']);
 });
 
+test('the test reader takes `phrases` as written in the Works files, and refuses what it cannot read', () => {
+  assert.deepEqual(readPhrases("['A', 'B']"), ['A', 'B']);
+  assert.deepEqual(readPhrases(`['BLTouch', ['トラブル', "シューティング"], '（多言語）']`), ['BLTouch', ['トラブル', 'シューティング'], '（多言語）']);
+  assert.deepEqual(readPhrases(`[ 'it''s' , "a \\"b\\"" ]`), ["it's", 'a "b"']);
+  // Forms YAML and the site accept, which used to come back as a shorter list: now an error that says so
+  for (const other of ['', "- 'A'", '[A, B]', "['A', B]", "['A', 'B'", "['A', 'B'] x", "'A', 'B'", "['A', ['B', ['C', 'D']]]", "['A' 'B']"]) {
+    assert.throws(() => readPhrases(other, 'works/x.md'), /works\/x\.md: this reader takes `phrases` only as one line of quoted strings/, other);
+  }
+});
+
 test('in every Works file the phrases spell the title', () => {
   const withPhrases = worksFiles().filter((w) => w.phrases);
+  // The Japanese BLTouch title holds a group (a nested list), and the reader keeps it one
+  assert.deepEqual(withPhrases.find((w) => w.file === 'works/bltouch-troubleshooting.md')?.phrases, ['BLTouch', ['トラブル', 'シューティング'], '（多言語）']);
   // The long BLTouch title is the reason the field exists: Japanese and Korean set it
   assert.ok(withPhrases.some((w) => w.file === 'works/bltouch-troubleshooting.md'));
   assert.ok(withPhrases.some((w) => w.file === 'ko/works/bltouch-troubleshooting.md'));
