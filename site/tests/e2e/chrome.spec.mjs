@@ -261,6 +261,21 @@ test.describe('theme', () => {
     }));
   const choose = (page, choice) => page.locator(`[data-theme-switch] [data-choice="${choice}"]`).click();
 
+  test('the browser bars are the colour of the page, in both themes', async ({ page }) => {
+    const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+    await page.goto('/about/');
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => localStorage.setItem('theme', t), theme);
+      await page.reload();
+      const { bars } = await state(page);
+      expect(bars).toEqual([PAPER[theme], PAPER[theme]]);
+      // The page's ground is --paper of the theme (global.css): the bar continues it
+      await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(rgb(bars[0]));
+      // Each meta keeps the paper of its own theme for the scripts, whatever its content is now
+      expect(await page.locator('meta[name="theme-color"]').evaluateAll((ms) => ms.map((m) => m.dataset.paper))).toEqual([PAPER.light, PAPER.dark]);
+    }
+  });
+
   test('a choice reaches a page restored by Back', async ({ baseURL }) => {
     // Playwright switches the back/forward cache off; this test needs it. Where the browser still has
     // none, Back reloads the page and the head script applies the choice: the assertions hold either way.

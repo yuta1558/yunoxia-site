@@ -44,6 +44,10 @@ const siteName = 'yunoxia';
 const fullTitle = title ? `${title} — ${siteName}` : `${siteName} — ${t.siteTagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL('/assets/ogp-v3.png', Astro.site);
+// The browser's bars (theme-color) take the --paper of each theme in global.css; a unit test compares
+// them (tests/unit/theme-color.test.mjs). Typed here and nowhere else: each meta also keeps its own value
+// in data-paper, and the head and footer scripts, which rewrite `content`, read the values from there.
+const paper = { light: '#efece5', dark: '#0d1430' };
 
 // The page in its other languages: hreflang alternates, og:locale, the header link and the footer switch
 const versions = versionsOf(Astro.url.pathname);
@@ -127,8 +131,8 @@ const structured = [
     <meta name="twitter:card" content="summary_large_image" />
     {structured.map((data) => <script type="application/ld+json" set:html={jsonLdString(data)} />)}
 
-    <meta name="theme-color" content="#efece5" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0d1430" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content={paper.light} media="(prefers-color-scheme: light)" data-paper={paper.light} />
+    <meta name="theme-color" content={paper.dark} media="(prefers-color-scheme: dark)" data-paper={paper.dark} />
 
     <!-- Apply the theme before first paint. A stored 'light' / 'dark' wins; nothing stored is AUTO
          (the system preference). html[data-theme] always holds the resolved theme: the scene and the
@@ -139,8 +143,10 @@ const structured = [
         let theme;
         try { theme = localStorage.getItem('theme'); } catch {}
         if (theme === 'light' || theme === 'dark') {
-          // A stored choice also colours the browser's bars: both metas take that theme's paper
-          for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = theme === 'dark' ? '#0d1430' : '#efece5';
+          // A stored choice also colours the browser's bars: both metas take that theme's paper, which
+          // the meta of that theme keeps in data-paper
+          const own = document.querySelector('meta[name="theme-color"][media*="' + theme + '"]');
+          for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = own.dataset.paper;
         } else {
           theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
@@ -243,7 +249,9 @@ const structured = [
         const root = document.documentElement;
         const system = matchMedia('(prefers-color-scheme: dark)');
         const metas = document.querySelectorAll('meta[name="theme-color"]');
-        const paper = { light: '#efece5', dark: '#0d1430' };
+        // Each meta keeps the paper of its own theme in data-paper; `content` is what gets rewritten
+        const paper = {};
+        for (const m of metas) paper[m.media.includes('dark') ? 'dark' : 'light'] = m.dataset.paper;
         let choice = 'auto';
         const read = () => {
           choice = 'auto';
@@ -256,7 +264,7 @@ const structured = [
           const theme = choice === 'auto' ? (system.matches ? 'dark' : 'light') : choice;
           if (root.dataset.theme !== theme) root.dataset.theme = theme;
           // Browser bars: a choice puts its paper in both metas; AUTO gives each media query its own again
-          for (const m of metas) m.content = paper[choice === 'auto' ? (m.media.includes('dark') ? 'dark' : 'light') : theme];
+          for (const m of metas) m.content = choice === 'auto' ? m.dataset.paper : paper[theme];
           for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.choice === choice));
         };
         read();
