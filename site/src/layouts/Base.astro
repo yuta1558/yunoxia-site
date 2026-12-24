@@ -532,6 +532,13 @@ const structured = [
     transition: none;
   }
 
+  /* The labels touch, and one later in the row is painted over the one before it: lifted, a focused label
+     shows its whole ring over a chosen (filled) neighbour */
+  .seg > :focus-visible {
+    position: relative;
+    z-index: 1;
+  }
+
   .foot-sheet {
     grid-column: 1 / -1;
     display: flex;

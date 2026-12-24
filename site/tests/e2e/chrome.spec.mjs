@@ -374,6 +374,39 @@ test.describe('update marks', () => {
   });
 });
 
+test.describe('focus ring of a switch', () => {
+  // The labels of a switch touch, and the chosen one is filled with ink. A label later in the row is
+  // painted over the one before it, so the ring of a focused label used to lose the side under a chosen
+  // neighbour: the strip just inside that neighbour looked the same with and without the focus.
+  for (const [name, path, focused, chosen] of [
+    ['theme: AUTO beside the chosen PAPER', '/about/', '[data-theme-switch] [data-choice="auto"]', '[data-theme-switch] [data-choice="light"]'],
+    ['language: JA beside the current EN', '/en/about/', '.foot-controls .seg a[hreflang="ja"]', '.foot-controls .seg .seg__on'],
+  ]) {
+    test(name, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+      await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const el = page.locator(focused);
+      await el.scrollIntoViewIfNeeded();
+      // The chosen label follows the focused one in the row and is filled
+      expect(await el.evaluate((a, sel) => a.nextElementSibling === document.querySelector(sel), chosen)).toBe(true);
+      await expect.poll(() => page.locator(chosen).evaluate((c) => getComputedStyle(c).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+      const box = await el.boundingBox();
+      // Where the ring's right side is drawn (2px wide, 2px off the label): inside the neighbour, clear of its text
+      const clip = { x: box.x + box.width + 1, y: box.y + 8, width: 4, height: box.height - 16 };
+      await page.evaluate(() => document.activeElement?.blur());
+      const plain = await page.screenshot({ clip });
+      // A key press first, so the focus counts as keyboard focus
+      await page.keyboard.press('Shift');
+      await el.focus();
+      expect(await el.evaluate((a) => a.matches(':focus-visible'))).toBe(true);
+      const ringed = await page.screenshot({ clip });
+      expect(plain.equals(ringed), 'the ring must show over the chosen neighbour').toBe(false);
+    });
+  }
+});
+
 test.describe('forced colours', () => {
   test.use({ colorScheme: 'light' });
 
