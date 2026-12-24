@@ -4,10 +4,13 @@ import { z } from 'astro/zod';
 import { phrasesProblem } from './lib/work-title.mjs';
 
 // Optional `phrases`: the title in parts, for a long title that may wrap only between them (the h1
-// and the card name). The parts must spell the title, so the two cannot drift apart: they are read
-// off the title in order, and the title decides where a space stands between two of them.
-const phrases = z.array(z.string().min(1)).min(2).optional();
-const phrasesSpellTitle = (data: { title: string; phrases?: string[] }, ctx: z.RefinementCtx) => {
+// and the card name). A part may be a list of its own, one level deep: a group, which stays whole
+// where it fits and breaks between its phrases where it does not (a long compound word).
+// The parts must spell the title, so the two cannot drift apart: they are read off the title in
+// order, and the title decides where a space stands between two of them.
+const phrase = z.string().min(1);
+const phrases = z.array(z.union([phrase, z.array(phrase).min(2)])).min(2).optional();
+const phrasesSpellTitle = (data: { title: string; phrases?: (string | string[])[] }, ctx: z.RefinementCtx) => {
   const problem = data.phrases && phrasesProblem(data.title, data.phrases);
   if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['phrases'] });
 };

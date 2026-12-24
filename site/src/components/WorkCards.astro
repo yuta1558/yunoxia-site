@@ -108,6 +108,27 @@ const now = Date.now();
     transition: color var(--dur-fast) var(--ease);
   }
 
+  /* A group in a name (a nested list in `phrases`: a long compound word). Where the name's box is
+     at least 11em wide, the group has a line's worth of room and stays whole (the inline-block of
+     .phrases; eleven characters, the longest group today, need 10.6em). In a narrower card it would
+     take lines of its own and leave its neighbours alone on theirs: there its phrases flow with the
+     others, and the name keeps to three lines. The name's box is the query container, so it takes
+     the room beside the "+" instead of the width of its text. */
+  .title.phrases {
+    flex: 1;
+    container-type: inline-size;
+  }
+
+  .title > :global(span:has(> span)) {
+    display: inline;
+  }
+
+  @container (min-width: 11em) {
+    .title > :global(span:has(> span)) {
+      display: inline-block;
+    }
+  }
+
   .card:hover .title,
   .card:focus-visible .title {
     color: var(--pen);

@@ -21,6 +21,11 @@ test('the h1 gets the full stop of the title in its last phrase', () => {
     '（多言語）。',
   ]);
   assert.deepEqual(headlinePhrases('BLTouch 문제 해결 (다국어)', ['BLTouch', '문제 해결', '(다국어)'], 'ko'), ['BLTouch', '문제 해결', '(다국어).']);
+  // A group (a nested list) stays a group; the stop goes into the last phrase, also inside a group
+  const nested = ['BLTouch', ['トラブル', 'シューティング'], '（多言語）'];
+  assert.deepEqual(headlinePhrases('BLTouch トラブルシューティング（多言語）', nested, 'ja'), ['BLTouch', ['トラブル', 'シューティング'], '（多言語）。']);
+  assert.deepEqual(headlinePhrases('調整のトラブルシューティング', ['調整の', ['トラブル', ' シューティング ']], 'ja'), ['調整の', ['トラブル', 'シューティング。']]);
+  assert.deepEqual(nested, ['BLTouch', ['トラブル', 'シューティング'], '（多言語）'], 'the front matter list is not changed');
   // Names get no stop (headline.mjs), with or without phrases
   assert.deepEqual(headlinePhrases('LPD8 DMX Kit', ['LPD8', 'DMX Kit'], 'en'), ['LPD8', 'DMX Kit']);
   assert.deepEqual(headlinePhrases('進み具合の記録。', ['進み具合の', '記録。'], 'ja'), ['進み具合の', '記録。']);

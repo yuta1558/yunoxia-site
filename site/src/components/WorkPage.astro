@@ -34,6 +34,8 @@ const en = lang === 'en' ? undefined : 'en';
 // A long title wraps only between its phrases (front matter `phrases`); the full stop goes into the last one
 const headline = withFullStop(work.data.title, lang);
 const titleParts = work.data.phrases && headlinePhrases(work.data.title, work.data.phrases, lang);
+// A group in the title (a nested list: a long word that should stay whole) changes how the hero shares its room
+const titleGroup = work.data.phrases?.some((p) => Array.isArray(p)) ?? false;
 
 const crumbs = breadcrumbMarkup(
   [
@@ -84,7 +86,7 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
 
 <article>
   <div class="work-hero-wrap">
-    <header class="work-hero grid-panel">
+    <header class:list={['work-hero', 'grid-panel', { 'work-hero--group': titleGroup }]}>
       <div class="work-hero__art">
         <WorkArt id={work.id} cover={work.data.cover} coverAlt={work.data.coverAlt} large />
       </div>
@@ -190,6 +192,51 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
 
   .work-hero__copy .page-title {
     margin: 0;
+  }
+
+  /* A title with a group (a nested list in `phrases`: a long compound word that should stay whole).
+     Under 48rem the hero is one column. Where the title's box is at least 11em wide, a group has a
+     line's worth of room and stays whole (the inline-block of .phrases; eleven characters, the longest
+     group today, need 10.5em). On a narrower phone it would take lines of its own and leave its
+     neighbours alone on theirs, so there its phrases flow with the others and the word breaks once.
+     The title's box is the query container, so it takes the column's width instead of its content's. */
+  .work-hero--group .page-title {
+    container-type: inline-size;
+    justify-self: stretch;
+  }
+
+  .work-hero--group .page-title > :global(span:has(> span)) {
+    display: inline;
+  }
+
+  @container (min-width: 11em) {
+    .work-hero--group .page-title > :global(span:has(> span)) {
+      display: inline-block;
+    }
+  }
+
+  /* From 48rem the group is one piece. The copy column may not get narrower than it (min-width: auto
+     and a min-content track; with a minimum of 0, flex never sees the word), so the drawing gives up
+     room first (16rem instead of 20rem) and the hero falls back to one column where even that is not enough. */
+  @media (min-width: 48rem) {
+    .work-hero--group .work-hero__art {
+      flex-basis: 16rem;
+    }
+
+    .work-hero--group .work-hero__copy {
+      min-width: auto;
+      grid-template-columns: minmax(min-content, 1fr);
+    }
+
+    .work-hero--group .page-title {
+      container-type: normal;
+      justify-self: start;
+    }
+
+    .work-hero--group .page-title > :global(span:has(> span)) {
+      display: inline-block;
+      white-space: nowrap;
+    }
   }
 
   .work-hero__line {

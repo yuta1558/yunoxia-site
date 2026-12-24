@@ -2,6 +2,8 @@
 // Phrase spans for .phrases (each an inline-block, so a line breaks only between phrases).
 // A part may itself be a list of smaller phrases: the line breaks between the outer phrases first,
 // and inside one only when it does not fit the line on its own (a long phrase on a narrow phone).
+// Such a group is found in CSS as `span:has(> span)`: a Work's name decides per width whether its
+// group is one piece or flows with the other phrases (WorkPage.astro, WorkCards.astro).
 // What stands between two spans comes from lib/phrases.mjs: with a `title` (a Work's name) the
 // white space the title has there, and the parts must spell it; without one a rule decides
 // (a space in English and Korean; flush in Japanese, except where a digit or Latin letter meets
