@@ -12,9 +12,10 @@ export async function getStaticPaths() {
 const { work } = Astro.props;
 // The trail WorkPage shows (tests/e2e/log.spec.mjs compares the two)
 const trail = [
-  // The Japanese pages, as in the visible trail: Korean has no top page or Works list of its own
+  // The Japanese pages, as in the visible trail: Korean has no top page or Works list of its own,
+  // and the trail says so with "(ja)"
   { label: 'yunoxia', href: '/' },
-  { label: 'Works', href: '/works/' },
+  { label: 'Works (ja)', href: '/works/' },
   { label: work.data.title },
 ];
 ---
