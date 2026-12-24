@@ -334,6 +334,29 @@ test.describe('small screens', () => {
     expect((await nav()).right).toBeLessThanOrEqual(390);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
+
+  test('the language and theme switches wrap inside their frame when the text is enlarged', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/log/');
+    // How far the widest switch reaches past the footer's column, and how many rows its labels take
+    const switches = () =>
+      page.evaluate(() => {
+        const column = document.querySelector('.site-footer').getBoundingClientRect().right;
+        const segs = [...document.querySelectorAll('.foot-controls .seg')];
+        const rows = (seg) => new Set([...seg.children].map((el) => Math.round(el.getBoundingClientRect().top))).size;
+        return { past: Math.max(...segs.map((seg) => seg.getBoundingClientRect().right)) - column, rows: segs.map(rows) };
+      });
+    const atDefault = await switches();
+    expect(atDefault.rows).toEqual([1, 1]);
+    expect(atDefault.past).toBeLessThanOrEqual(0);
+    // 200% is what WCAG 1.4.4 asks for; 250% stands in for a machine whose fonts run wider than this one's
+    for (const size of ['200%', '250%']) {
+      await page.evaluate((s) => (document.documentElement.style.fontSize = s), size);
+      const { past, rows } = await switches();
+      expect(past, `switches at ${size}`).toBeLessThanOrEqual(0);
+      expect(rows[1], `theme switch rows at ${size}`).toBeGreaterThan(1);
+    }
+  });
 });
 
 test.describe('page switch', () => {
