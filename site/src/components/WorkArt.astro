@@ -173,7 +173,7 @@ const k = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % 3;
      cannot end up dark on a dark canvas. Line style and fill still tell the parts apart. */
   @media (forced-colors: active) {
     .art :is(path, rect, circle, line),
-    .art :is(.dim, .pen, .on-line, .beam) {
+    .art :is(.dim, .pen, .on-line, .on, .beam) {
       stroke: CanvasText;
     }
 
