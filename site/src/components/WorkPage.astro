@@ -10,6 +10,8 @@ import WorkCards from './WorkCards.astro';
 import SpecList from './SpecList.astro';
 import Phrases from './Phrases.astro';
 import { threeSteps } from '../lib/sections.mjs';
+import { workState } from '../lib/states.mjs';
+import { headlinePhrases } from '../lib/work-title.mjs';
 import { renderMarkdown } from '../../functions/_lib/markdown.js';
 
 interface Props {
@@ -24,25 +26,19 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10).replaceAll('-', '.');
 const all = (await getCollection(lang === 'ja' ? 'works' : lang === 'en' ? 'worksEn' : 'worksKo')).sort((a, b) => +b.data.updated - +a.data.updated);
 const others = all.filter((w) => w.id !== work.id).slice(0, 3);
 
-// State tags tell states apart by symbol and line, never by colour
-const states = {
-  完了: ['done', '■ Done'],
-  Done: ['done', '■ Done'],
-  進行中: ['wip', '◐ WIP'],
-  'In progress': ['wip', '◐ WIP'],
-  構想: ['plan', '○ Planned'],
-  Planned: ['plan', '○ Planned'],
-  '진행 중': ['wip', '◐ WIP'],
-  완료: ['done', '■ Done'],
-  계획: ['plan', '○ Planned'],
-} as const;
-const [stateKind, stateLabel] = states[work.data.status];
+// State tags tell states apart by symbol and line, never by colour (lib/states.mjs, shared with the cards)
+const state = workState(work.data.status, lang);
+// The tag word and the step labels are English on every page: say so where the page is not
+const en = lang === 'en' ? undefined : 'en';
+
+// A long title wraps only between its phrases (front matter `phrases`); the full stop goes into the last one
+const titleParts = work.data.phrases && headlinePhrases(work.data.title, work.data.phrases, lang);
 
 const crumbs = breadcrumbMarkup(
   [
     // Korean has no top page or Works list of its own: these lead to the Japanese ones, as in the header
     { label: 'yunoxia', href: localPath(lang, '/'), hreflang: lang === 'ko' ? 'ja' : undefined },
-    { label: 'Works', href: localPath(lang, '/works/'), hreflang: lang === 'ko' ? 'ja' : undefined },
+    { label: lang === 'ko' ? 'Works (ja)' : 'Works', href: localPath(lang, '/works/'), hreflang: lang === 'ko' ? 'ja' : undefined },
     { label: work.data.title },
   ],
   { ja: 'パンくず', en: 'Breadcrumb', ko: '이동 경로' }[lang],
@@ -63,15 +59,25 @@ const t = {
   },
   ko: {
     updated: '업데이트',
-    others: ['다른', '만든 것.'],
+    others: ['그 밖에', '만든 것.'],
     all: '모두 보기',
     statement: ['분해하고,', '이해하고,', '다시 만든다.'],
   },
 }[lang];
 
+// Korean exists only for some works. A Korean page with no other Korean work says so and offers the
+// Japanese and English lists, instead of ending at the band.
+const onward = lang === 'ko' && others.length === 0 && {
+  text: '아직 한국어판이 없습니다. 일본어와 영어로 볼 수 있습니다.',
+  ja: '일본어로 보기',
+  en: '영어로 보기',
+};
+
 // A body written as the three steps goes into the dark band; anything else stays prose.
 // The step texts go through the CMS renderer (escaped, links kept), which is enough for these paragraphs.
-const STEP_LABELS = ['01 · Tear down', '02 · Understand', '03 · Rebuild'];
+// Step labels: the number, and on Japanese and Korean pages the motto's own English words beside it.
+// An English page already says them in the heading right below, so there the number stands alone.
+const STEP_LABELS = lang === 'en' ? ['01', '02', '03'] : ['01 · Take apart', '02 · Understand', '03 · Remake'];
 const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LABELS[i], html: renderMarkdown(s.body) }));
 ---
 
@@ -84,10 +90,14 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
       <div class="work-hero__copy">
         <Fragment set:html={crumbs} />
         {work.data.tags.length > 0 && <p class="eyebrow">{work.data.tags.join(' · ')}</p>}
-        <h1 class="page-title">{withFullStop(work.data.title, lang)}</h1>
+        {titleParts ? (
+          <h1 class="page-title phrases"><Phrases parts={titleParts} lang={lang} /></h1>
+        ) : (
+          <h1 class="page-title">{withFullStop(work.data.title, lang)}</h1>
+        )}
         <p class="work-hero__line">{work.data.summary}</p>
         <p class="work-hero__state">
-          <span class:list={['tag', { 'tag--done': stateKind === 'done', 'tag--wip': stateKind === 'wip' }]}>{stateLabel}</span>
+          <span class:list={['tag', { 'tag--done': state.kind === 'done', 'tag--wip': state.kind === 'wip' }]} lang={en}>{state.symbol && <><span aria-hidden="true">{state.symbol}</span>{' '}</>}{state.tag}</span>
           <span class="meta"><time datetime={work.data.updated.toISOString()}>{fmt(work.data.updated)}</time> {t.updated}</span>
         </p>
       </div>
@@ -106,7 +116,7 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
       <ol class="work-steps__list">
         {steps.map((s) => (
           <li class="rule-draw">
-            <p class="work-steps__label">{s.label}</p>
+            <p class="work-steps__label" lang={en}>{s.label}</p>
             <h2>{s.heading}</h2>
             <div class="work-steps__text" set:html={s.html} />
           </li>
@@ -126,9 +136,23 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
       <div class="section-head">
         <h2 class="phrases"><Phrases parts={t.others} lang={lang} /></h2>
         <span></span>
-        <a class="btn btn--line" href={localPath(lang, '/works/')}>{t.all}</a>
+        <a class="btn btn--line" href={localPath(lang, '/works/')} hreflang={lang === 'ko' ? 'ja' : undefined}>{t.all}</a>
       </div>
       <WorkCards works={others} lang={lang} />
+    </section>
+  )}
+
+  {onward && (
+    <section class="wrap work-others">
+      <div class="section-head">
+        <h2 class="phrases"><Phrases parts={t.others} lang={lang} /></h2>
+        <p>{onward.text}</p>
+        <span></span>
+      </div>
+      <p class="work-onward">
+        <a class="btn btn--dark" href="/works/" hreflang="ja">{onward.ja}</a>
+        <a class="btn btn--line" href="/en/works/" hreflang="en">{onward.en}</a>
+      </p>
     </section>
   )}
 </article>
@@ -153,9 +177,12 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
     place-items: center;
   }
 
+  /* min-width: 0, so a long title wraps inside the column instead of widening it past the panel */
   .work-hero__copy {
     flex: 1 1 20rem;
+    min-width: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
     justify-items: start;
   }
@@ -200,13 +227,20 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
     text-wrap: balance;
   }
 
+  /* Always three steps: side by side, or one column on phones. Never two and one. */
   .work-steps__list {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-8);
+  }
+
+  @media (max-width: 48rem) {
+    .work-steps__list {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .work-steps__list li {
@@ -234,8 +268,15 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
   .work-steps__text {
     display: grid;
     gap: var(--space-3);
+    max-width: var(--measure);
     font-size: 0.95rem;
     line-height: 1.8;
+  }
+
+  /* Korean headlines are tracked at -0.03em (global.css); the statement and the step heads follow */
+  :global(html[lang='ko']) .work-steps__statement,
+  :global(html[lang='ko']) .work-steps h2 {
+    letter-spacing: -0.03em;
   }
 
   .work-steps__text :global(a) {
@@ -259,5 +300,12 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
 
   .work-others {
     padding-top: var(--section-y);
+  }
+
+  /* Korean page without another Korean work: the way on, a filled and a line button */
+  .work-onward {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
   }
 </style>
