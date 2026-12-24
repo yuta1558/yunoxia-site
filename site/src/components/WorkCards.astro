@@ -28,7 +28,7 @@ const now = Date.now();
         <a class="card" href={localPath(lang, `/works/${w.id}/`)}>
           <span class="top">
             {w.data.phrases ? (
-              <span class="title phrases" data-badge><Phrases parts={w.data.phrases} lang={lang} /></span>
+              <span class="title phrases" data-badge><Phrases parts={w.data.phrases} lang={lang} title={w.data.title} /></span>
             ) : (
               <span class="title" data-badge>{w.data.title}</span>
             )}

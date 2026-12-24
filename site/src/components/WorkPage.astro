@@ -32,6 +32,7 @@ const state = workState(work.data.status, lang);
 const en = lang === 'en' ? undefined : 'en';
 
 // A long title wraps only between its phrases (front matter `phrases`); the full stop goes into the last one
+const headline = withFullStop(work.data.title, lang);
 const titleParts = work.data.phrases && headlinePhrases(work.data.title, work.data.phrases, lang);
 
 const crumbs = breadcrumbMarkup(
@@ -91,9 +92,9 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
         <Fragment set:html={crumbs} />
         {work.data.tags.length > 0 && <p class="eyebrow">{work.data.tags.join(' · ')}</p>}
         {titleParts ? (
-          <h1 class="page-title phrases"><Phrases parts={titleParts} lang={lang} /></h1>
+          <h1 class="page-title phrases"><Phrases parts={titleParts} lang={lang} title={headline} /></h1>
         ) : (
-          <h1 class="page-title">{withFullStop(work.data.title, lang)}</h1>
+          <h1 class="page-title">{headline}</h1>
         )}
         <p class="work-hero__line">{work.data.summary}</p>
         <p class="work-hero__state">
