@@ -9,6 +9,9 @@ test('phrases join flush in Japanese and with spaces otherwise', () => {
   assert.equal(joinPhrases(['BLTouch', '문제 해결', '(다국어)'], 'ko'), 'BLTouch 문제 해결 (다국어)');
   assert.equal(joinPhrases(['Rebuilding', 'this site'], 'en'), 'Rebuilding this site');
   assert.equal(joinPhrases([' a ', 'b '], 'en'), 'a b');
+  // The seam rule is the one Phrases.astro renders with: Latin or a digit next to Japanese gets a space
+  assert.equal(joinPhrases(['BLTouch', 'トラブルシューティング', '（多言語）'], 'ja'), 'BLTouch トラブルシューティング（多言語）');
+  assert.equal(joinPhrases(['流量は', '2.5 倍'], 'ja'), '流量は 2.5 倍');
 });
 
 test('the h1 gets the full stop of the title in its last phrase', () => {

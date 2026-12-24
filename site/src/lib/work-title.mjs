@@ -3,10 +3,15 @@
 // global.css; the design system: a name never breaks in the middle of a phrase). `title` stays the
 // one source for <title>, the breadcrumb, cards without phrases and RSS, so the parts must spell it.
 import { withFullStop } from './headline.mjs';
+import { seamSpace } from './phrases.mjs';
 
-/** The parts as Phrases.astro sets them: flush in Japanese, a space between them otherwise. */
+/**
+ * The parts as Phrases.astro sets them, by the same seam rule (lib/phrases.mjs): a space between
+ * them in English and Korean; flush in Japanese, except where a digit or Latin letter meets Japanese text.
+ */
 export function joinPhrases(phrases, lang = 'ja') {
-  return phrases.map((p) => String(p).trim()).join(lang === 'ja' ? '' : ' ');
+  const parts = phrases.map((p) => String(p).trim());
+  return parts.map((p, i) => (i > 0 && seamSpace(parts[i - 1], p, lang) ? ' ' : '') + p).join('');
 }
 
 /** The parts for an h1: the full stop headline.mjs gives the title goes into the last one. */
