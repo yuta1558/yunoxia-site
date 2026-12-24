@@ -1,5 +1,7 @@
 // Marks links to pages updated since the visitor's previous visit (data-updated="true").
 // Visit times stay in this browser only. Runs with or without the bead.
+// The dot alone tells a screen reader nothing, and tells nobody what it means: each marked link also gets
+// the reason as hidden text, and the footer's legend (Base.astro, hidden until now) is shown.
 
 const LAST = 'yx:lastVisit';
 const PREV = 'yx:prevVisit';
@@ -40,9 +42,23 @@ export async function markUpdates() {
     return;
   }
 
+  const legend = document.querySelector<HTMLElement>('[data-updated-legend]');
+  const note = legend?.dataset.note;
+  let marked = 0;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
-    if (a.origin !== location.origin) continue;
+    // Links within the page itself (skip link, contents) are not places to go and see what changed
+    if (a.origin !== location.origin || norm(a.pathname) === norm(location.pathname)) continue;
     const t = updates[norm(a.pathname)];
-    if (t && Date.parse(t) > prev) a.dataset.updated = 'true';
+    if (!t || !(Date.parse(t) > prev)) continue;
+    a.dataset.updated = 'true';
+    marked += 1;
+    if (note && !a.querySelector('[data-updated-note]')) {
+      const text = document.createElement('span');
+      text.className = 'sr-only';
+      text.dataset.updatedNote = '';
+      text.textContent = ` ${note}`;
+      a.append(text);
+    }
   }
+  if (marked && legend) legend.hidden = false;
 }

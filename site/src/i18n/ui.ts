@@ -17,6 +17,9 @@ export const ui = {
     contact: '問い合わせ',
     language: '言語',
     updated: '更新',
+    updatedSince: '前回の訪問のあとに更新',
+    updatedNote: '（前回の訪問のあとに更新）',
+    rss: 'RSS',
     ogLocale: 'ja_JP',
   },
   en: {
@@ -30,19 +33,25 @@ export const ui = {
     contact: 'Contact',
     language: 'Language',
     updated: 'updated',
-    ogLocale: 'en_US',
+    updatedSince: 'Updated since your last visit',
+    updatedNote: '(updated since your last visit)',
+    rss: 'RSS (ja)',
+    ogLocale: 'en_GB',
   },
   ko: {
     siteTagline: '분해하고, 이해하고, 다시 만든다.',
-    defaultDescription: '분해하고, 이해하고, 다시 만든다. yunoxia는 유의 제작과 연구 기록입니다.',
+    defaultDescription: '분해하고, 이해하고, 다시 만든다. yunoxia는 유(Yu)가 만들고 연구한 것을 기록하는 곳입니다.',
     skip: '본문으로 건너뛰기',
-    home: 'yunoxia 홈',
+    home: 'yunoxia 홈 (일본어)',
     nav: '메인',
     theme: '테마',
     footerNav: '푸터',
     contact: '문의',
     language: '언어',
     updated: '업데이트',
+    updatedSince: '지난 방문 이후 업데이트됨',
+    updatedNote: '(지난 방문 이후 업데이트됨)',
+    rss: 'RSS (ja)',
     ogLocale: 'ko_KR',
   },
 } as const;
@@ -53,6 +62,19 @@ export const versionLabel: Record<Lang, string> = {
   en: 'English version of this page',
   ko: '이 페이지의 한국어판',
 };
+
+/** Read after the code of the page's own language in the footer switch */
+export const currentLabel: Record<Lang, string> = {
+  ja: '日本語（現在のページ）',
+  en: 'English (current page)',
+  ko: '한국어 (현재 페이지)',
+};
+
+/** Read after a language code on a page with no version in that language: the link leads to that language's top page */
+export const topLabel = {
+  ja: '日本語のトップページ',
+  en: 'English top page',
+} as const;
 
 export const langOf = (pathname: string): Lang =>
   pathname === '/en' || pathname.startsWith('/en/') ? 'en' : pathname === '/ko' || pathname.startsWith('/ko/') ? 'ko' : 'ja';
