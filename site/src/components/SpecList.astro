@@ -4,8 +4,10 @@ import { nowrapHtml } from '../lib/nowrap.mjs';
 // SpecList (design system v4): a heavy ink rule on top, a mono label, a light large numeral with a
 // small mono unit, and one line of explanation. Four columns, two on phones. Used on the top page
 // and on Works pages whose front matter has `specs`.
+// The label is English on every page (Profiles, Nozzle, Parts cost), like the state tag and the step
+// labels of a Work: the <dt> says lang="en", so a screen reader does not read it with the page's voice.
 interface Item {
-  /** label (mono, upper case) */
+  /** label (mono, upper case), written in English in every language */
   l: string;
   /** value, as written (keeps commas and signs such as ≤) */
   v: string;
@@ -21,7 +23,7 @@ const { items } = Astro.props as { items: Item[] };
 <dl class="specs">
   {items.map((s) => (
     <div class="rule-draw">
-      <dt class="meta">{s.l}</dt>
+      <dt class="meta" lang="en">{s.l}</dt>
       <dd>
         <span class:list={['num', { 'num--long': s.v.length > 6 }]}>{s.v}</span>
         {s.u && <span class="unit">{s.u}</span>}

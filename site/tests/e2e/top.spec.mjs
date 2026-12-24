@@ -7,9 +7,28 @@ const TOPS = [
 ];
 
 // Numbers written in a text: "7,000", "2.5", "84.9", "20"
-const numbersIn = (text) => text.match(/\d+(?:[.,]\d+)*/g) ?? [];
-// The number stands by itself in the text, not as part of a longer one
-const holdsNumber = (text, n) => new RegExp(`(?<![\\d.,])${n.replace(/[.]/g, '\\.')}(?![\\d]|[.,]\\d)`).test(text);
+const NUM = String.raw`\d+(?:[.,]\d+)*`;
+const numbersIn = (text) => text.match(new RegExp(NUM, 'g')) ?? [];
+// A number of the band's text together with what it counts, so the unit and the condition are compared too.
+// Japanese: the kanji after the number (「7,000 件」, 「8 割超」), a chain as one piece (「34 件中 20 件」,
+// 「2026 年 7 月時点」), and a name written right before it (「Prusa 34 件中 20 件」).
+// English: "2.5×", "80%", "20 of 34 Prusa" (the name after the count), and a month before a year ("July 2026").
+const JA_COUNT = String.raw`${NUM} ?\p{Script=Han}+`;
+const RUNS = {
+  ja: new RegExp(String.raw`(?:[A-Za-z]+ )?${JA_COUNT}(?: ?${JA_COUNT})*|${NUM}`, 'gu'),
+  en: new RegExp(String.raw`(?:[A-Z][a-z]+ (?=\d{4}(?!\d)))?${NUM}(?:[×%]| of ${NUM}(?: [A-Z][a-z]+)?)?`, 'g'),
+};
+// A reading sets its unit beside the number (「84.9 → 57.7 分」, 「220 °C」), and Research writes it the same way.
+// Two units are symbols on the tile and words in the Research text.
+const AS_RESEARCH_WRITES = {
+  ja: { '+': (n) => `${n} 件を超える`, '×': (n) => `${n} 倍` },
+  en: { '+': (n) => `more than ${n}`, '×': (n) => `${n}×` },
+};
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The piece stands by itself in the text: its first or last number is not part of a longer one
+const holds = (text, piece) => new RegExp(`(?<![\\d.,])${escapeRe(piece)}(?!\\d|[.,]\\d)`).test(text);
+// Lines each element's text takes, from its height: a block or an inline-block has one client rect however many lines it holds
+const lineCounts = (locator) => locator.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))));
 
 for (const { lang, path, research, about, official } of TOPS) {
   test.describe(`top page ${path}`, () => {
@@ -21,6 +40,7 @@ for (const { lang, path, research, about, official } of TOPS) {
         test(`${width}x${height}: the motto, a lead that names the subject and the button are on the first screen`, async ({ page }) => {
           await page.setViewportSize({ width, height });
           await page.goto(path);
+          await page.evaluate(() => document.fonts.ready);
           const lead = page.locator('.hero__lead');
           await expect(lead).toHaveCount(1);
           await expect(lead).toContainText(lang === 'ja' ? 'ゆー' : 'Yu');
@@ -35,7 +55,7 @@ for (const { lang, path, research, about, official } of TOPS) {
           expect(btn.y + btn.height, 'button bottom').toBeLessThanOrEqual(height);
           // Two lines at every width, whatever font is in use: the line count must not hang on a font swap (CLS)
           expect(await lead.locator('span').evaluateAll((els) => els.map((e) => getComputedStyle(e).display))).toEqual(['block', 'block']);
-          expect(await lead.locator('span').evaluateAll((els) => els.map((e) => e.getClientRects().length))).toEqual([1, 1]);
+          expect(await lineCounts(lead.locator('span'))).toEqual([1, 1]);
           // The small labels keep clear of the button
           const sheet = await box('.hero__sheet');
           expect(sheet.y - (btn.y + btn.height)).toBeGreaterThanOrEqual(12);
@@ -74,12 +94,18 @@ for (const { lang, path, research, about, official } of TOPS) {
         test(`no sideways scroll at ${width}px, and no phrase of the statement runs out of the band`, async ({ page }) => {
           await page.setViewportSize({ width, height: 740 });
           await page.goto(path);
+          await page.evaluate(() => document.fonts.ready);
           expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
           const out = await page.evaluate(() => {
             const band = document.querySelector('.dark').getBoundingClientRect();
             return [...document.querySelectorAll('.statement span')].filter((s) => s.getBoundingClientRect().right > band.right + 0.5).map((s) => s.textContent);
           });
           expect(out).toEqual([]);
+          // A line breaks only between phrases: no phrase is broken inside, and a particle is never a phrase
+          // of its own (「でも、」 stays with its noun, or it stands alone on a line of a narrow phone)
+          const phrases = page.locator('.statement span:not(:has(span))');
+          for (const [i, lines] of (await lineCounts(phrases)).entries()) expect(lines, await phrases.nth(i).textContent()).toBe(1);
+          if (lang === 'ja') expect(await phrases.allTextContents()).toEqual(expect.arrayContaining(['同じ', 'フィラメントでも、']));
         });
       }
 
@@ -103,8 +129,25 @@ for (const { lang, path, research, about, official } of TOPS) {
       test('the short text of every section head starts at the same x', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await page.goto(path);
-        const lefts = await page.locator('main .section-head > p').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-        expect(lefts.length).toBe(4);
+        // The labels are measured in the web font, not in whatever stands in before it arrives
+        await page.evaluate(() => document.fonts.ready);
+        const heads = await page.locator('main .section-head').evaluateAll((els) =>
+          els.map((el) => {
+            const btn = el.querySelector(':scope > .btn');
+            return {
+              left: Math.round(el.querySelector(':scope > p').getBoundingClientRect().left),
+              // the action's column as laid out (the third track), and the button in it
+              column: parseFloat(getComputedStyle(el).gridTemplateColumns.split(' ')[2]),
+              button: btn.getBoundingClientRect().width,
+              label: btn.textContent.trim(),
+            };
+          }),
+        );
+        expect(heads.length).toBe(4);
+        // The cause first: a column stands at its floor (global.css) while its button is narrower than it;
+        // a label as wide as its column has pushed the column out, and the text beside it with it
+        for (const h of heads) expect(h.column - h.button, `「${h.label}」 leaves room in its column`).toBeGreaterThan(0.5);
+        const lefts = heads.map((h) => h.left);
         expect(new Set(lefts).size, `left edges ${lefts.join(', ')}`).toBe(1);
       });
 
@@ -142,18 +185,52 @@ for (const { lang, path, research, about, official } of TOPS) {
       }
     });
 
-    test('every number in the band is on the Research page of the same language', async ({ page, request }) => {
+    test('a term of the band is known when the reader meets it', async ({ page }) => {
       await page.goto(path);
-      const values = await page.locator('.specs .num').allTextContents();
-      expect(values).toHaveLength(4);
-      const bandText = await page.locator('.dark').evaluate((el) => [el.querySelector('.statement'), el.querySelector('.specs')].map((e) => e.textContent).join(' '));
+      // 「方言」 / "dialect" is the research's own word: the first time the band uses it, it says whose
+      // (the readings come before the line that does, so they name the four publishers as the band already has)
+      const band = await page.locator('.dark').evaluate((el) => el.textContent.replace(/\s+/g, ' '));
+      const first = band.search(/方言|dialect/i);
+      expect(first).toBeGreaterThan(0);
+      expect(band.slice(0, first)).toMatch(/(?:スライサーの|slicer )$/);
+      const nozzle = page.locator('.dark .specs .desc').nth(2);
+      await expect(nozzle).toContainText(lang === 'ja' ? '系統をまたいで' : 'across sources');
+      await expect(page.locator('.dark .specs .desc').first()).toContainText(lang === 'ja' ? '4 系統' : 'four sources');
+    });
+
+    test('the label of a reading is English on every page, and says so where the page is not', async ({ page }) => {
+      await page.goto(path);
+      const labels = await page.locator('.specs dt').evaluateAll((els) => els.map((e) => e.closest('[lang]').lang));
+      expect(labels).toEqual(['en', 'en', 'en', 'en']);
+    });
+
+    test('every number in the band is on the Research page of the same language, with its unit and what it counts', async ({ page, request }) => {
+      await page.goto(path);
+      const squash = (text) => text.replace(/\s+/g, ' ').trim();
       const html = await (await request.get(research)).text();
-      const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
-      const researchText = main.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
-      // Each reading (a from → to pair counts as two numbers), then every other number of the statement and the tiles
-      for (const n of new Set([...values.flatMap(numbersIn), ...numbersIn(bandText)])) {
-        expect(holdsNumber(researchText, n), `${n} is on ${research}`).toBe(true);
+      // The text of the Research page as written: a number and its unit stay together across the spans that keep them on one line
+      const researchText = squash(
+        await page.evaluate((source) => {
+          const main = new DOMParser().parseFromString(source, 'text/html').querySelector('main');
+          for (const el of main.querySelectorAll('script, style')) el.remove();
+          return main.textContent;
+        }, html),
+      );
+      // The four readings: each number with the unit set beside it (a from → to pair is two numbers with one unit)
+      const readings = await page.locator('.dark .specs > div').evaluateAll((els) => els.map((el) => ({ value: el.querySelector('.num').textContent, unit: el.querySelector('.unit')?.textContent ?? '' })));
+      expect(readings).toHaveLength(4);
+      for (const { value, unit } of readings) {
+        expect(unit, `${value} has a unit`).not.toBe('');
+        const written = AS_RESEARCH_WRITES[lang][unit] ?? ((n) => `${n} ${unit}`);
+        for (const n of numbersIn(value)) expect(holds(researchText, written(n)), `「${written(n)}」 (reading ${value} ${unit}) is on ${research}`).toBe(true);
       }
+      // The statement and the text of each reading: every number with what it counts (RUNS, above)
+      const texts = (await page.locator('.dark .statement, .dark .specs .desc').allTextContents()).map(squash);
+      expect(texts).toHaveLength(5);
+      const pieces = texts.flatMap((text) => text.match(RUNS[lang]) ?? []);
+      // No number of the band escapes the comparison
+      expect(pieces.flatMap(numbersIn)).toEqual(texts.flatMap(numbersIn));
+      for (const piece of new Set(pieces)) expect(holds(researchText, piece), `「${piece}」 is on ${research}`).toBe(true);
     });
 
     test('the page ends on the person: a section after the Log list leads to About', async ({ page }) => {
@@ -180,6 +257,9 @@ for (const { lang, path, research, about, official } of TOPS) {
       expect(hrefs.filter((h) => h.includes('yunoxia-renewal'))).toEqual([]);
       const description = await page.locator('meta[name="description"]').getAttribute('content');
       expect(description).toContain('3D');
+      // The research is named as the Research page names it: filament profiles (設定), converted between slicers
+      expect(description).toContain(lang === 'ja' ? 'フィラメント設定' : 'filament profiles');
+      expect(description).not.toMatch(/slicer profiles/i);
       expect(await page.locator('meta[property="og:description"]').getAttribute('content')).toBe(description);
       // The motto is the title; the description does not say it again
       const title = await page.title();
