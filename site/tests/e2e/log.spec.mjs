@@ -123,6 +123,29 @@ test.describe('on a Pages dev server', () => {
     expect((await request.get('/log/p/no-such-post', { maxRedirects: 0 })).status()).toBe(404);
   });
 
+  // Pages routes by method: each of these paths needs its Function's onRequestHead, or the asset store
+  // answers (404 where no file exists, the static file's ETag where a Function adds posts to it)
+  test('HEAD answers like GET wherever a Function answers', async ({ request }) => {
+    const [post] = await posts(request);
+    const newest = routes.filter((p) => /^\/log\/\d/.test(p)).sort().at(-1);
+    const expected = {
+      [post]: 200, [post.slice(0, -1)]: 308, '/log/p/no-such-post/': 404, '/sitemap-posts.xml': 200,
+      '/rss.xml': 200, '/updates.json': 200, '/': 200, '/en/': 200, '/log/': 200, [newest]: 200,
+    };
+    // What the server adds per answer, and how the body is framed, says nothing about the page
+    const framing = new Set(['date', 'content-length', 'transfer-encoding', 'connection', 'keep-alive']);
+    const named = (res) => Object.entries(res.headers()).filter(([name]) => !framing.has(name)).sort();
+    for (const [path, status] of Object.entries(expected)) {
+      const get = await request.get(path, { maxRedirects: 0 });
+      const head = await request.head(path, { maxRedirects: 0 });
+      expect([get.status(), head.status()], path).toEqual([status, status]);
+      expect(named(head), path).toEqual(named(get));
+      expect((await head.body()).length, path).toBe(0);
+      // With posts merged in, the answer is not the static file and carries no validator of it
+      expect(head.headers().etag, path).toBeUndefined();
+    }
+  });
+
   test('a post served on another host still names yunoxia.one', async ({ request }) => {
     const [path] = await posts(request);
     const html = await new Promise((resolve, reject) => {

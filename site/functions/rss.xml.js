@@ -1,6 +1,7 @@
 // GET /rss.xml — the static feed with published CMS posts added before the Markdown entries.
 
 import { rssItems } from './_lib/feed.js';
+import { headOf } from './_lib/http.js';
 import { listPublished } from './_lib/posts.js';
 import { staticPage } from './_lib/shell.js';
 import { siteOrigin } from './_lib/site.js';
@@ -31,3 +32,6 @@ export async function onRequestGet(context) {
   headers.set('X-Content-Type-Options', 'nosniff');
   return new Response(text.slice(0, at) + items + text.slice(at), { status: 200, headers });
 }
+
+// HEAD: the merged feed's headers. The asset store would send the static feed's ETag, which never changes.
+export const onRequestHead = headOf(onRequestGet);

@@ -1,7 +1,7 @@
 // node --test tests/unit — response and body helpers shared by the Functions.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { json, error, readJson } from '../../functions/_lib/http.js';
+import { json, error, headOf, readJson } from '../../functions/_lib/http.js';
 
 const req = (body, headers = {}) => new Request('https://x.test/', { method: 'POST', body, headers });
 
@@ -38,4 +38,34 @@ test('readJson measures bytes, not UTF-16 units', async () => {
   const request = { headers: new Headers(), text: async () => body };
   assert.equal((await readJson(request, 200)).error, 'Request body too large');
   assert.ok((await readJson({ headers: new Headers(), text: async () => body }, 400)).value);
+});
+
+test('headOf answers with the status and headers of the GET answer, and runs the handler as a GET', async () => {
+  let seen;
+  const get = async (context) => {
+    seen = context;
+    return new Response('body', { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY' } });
+  };
+  const env = {};
+  const request = new Request('https://x.test/log/p/a/?b=1', { method: 'HEAD', headers: { 'Accept-Language': 'ja' } });
+  const res = await headOf(get)({ request, env, params: { slug: 'a' } });
+  assert.equal(res.status, 404);
+  assert.equal(res.body, null);
+  assert.deepEqual([...res.headers], [['content-type', 'text/html; charset=utf-8'], ['x-frame-options', 'DENY']]);
+  assert.equal(seen.request.method, 'GET');
+  assert.equal(seen.request.url, request.url);
+  assert.equal(seen.request.headers.get('Accept-Language'), 'ja');
+  assert.equal(seen.env, env);
+  assert.deepEqual(seen.params, { slug: 'a' });
+});
+
+test('headOf leaves the request to the asset store when the handler fails', async () => {
+  const request = new Request('https://x.test/log/', { method: 'HEAD' });
+  const fromStore = new Response(null, { headers: { ETag: '"static"' } });
+  const asked = [];
+  const next = async (input) => (asked.push(input), fromStore);
+  const res = await headOf(async () => { throw new Error('broken'); })({ request, env: {}, next });
+  assert.equal(res, fromStore);
+  // The visitor's own request, also after the handler asked for something else
+  assert.deepEqual(asked, [request]);
 });

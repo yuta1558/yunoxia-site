@@ -1,6 +1,7 @@
 // GET /updates.json — the static map of last-updated times, plus published CMS posts,
 // so the "updated since your last visit" marks also cover /log/p/<slug>/.
 
+import { headOf } from './_lib/http.js';
 import { staticPage } from './_lib/shell.js';
 
 export async function onRequestGet(context) {
@@ -23,3 +24,5 @@ export async function onRequestGet(context) {
     return res;
   }
 }
+
+export const onRequestHead = headOf(onRequestGet);

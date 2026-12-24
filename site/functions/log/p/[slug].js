@@ -1,7 +1,7 @@
 // GET /log/p/<slug> — a published CMS post, rendered inside the static /log/ page's shell.
 
 import { postDescription } from '../../_lib/feed.js';
-import { escapeHtml } from '../../_lib/http.js';
+import { escapeHtml, headOf } from '../../_lib/http.js';
 import { renderMarkdown } from '../../_lib/markdown.js';
 import { sizeFromKey } from '../../_lib/imagesize.js';
 import { newestArchiveEntry, pagerMarkup, postEntry } from '../../_lib/pager.js';
@@ -126,3 +126,6 @@ export async function onRequestGet(context) {
 
   return new Response(rewritten.body, { status: 200, headers: withHtmlHeaders(shell) });
 }
+
+// HEAD: 200, the 308 or the 404 as for GET (no static file is behind this path)
+export const onRequestHead = headOf(onRequestGet);
