@@ -276,6 +276,12 @@ test.describe('theme', () => {
     }
   });
 
+  test('with scripts running the switch is offered', async ({ page }) => {
+    await page.goto('/about/');
+    await expect(page.locator('[data-theme-switch]')).toBeVisible();
+    await expect(page.locator('[data-theme-switch] button')).toHaveText(['AUTO', 'PAPER', 'BLUEPRINT']);
+  });
+
   test('a choice reaches a page restored by Back', async ({ baseURL }) => {
     // Playwright switches the back/forward cache off; this test needs it. Where the browser still has
     // none, Back reloads the page and the head script applies the choice: the assertions hold either way.
@@ -564,6 +570,29 @@ test.describe('small screens', () => {
       expect(rows[1], `theme switch rows at ${size}`).toBeGreaterThan(1);
     }
   });
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  // The theme switch works by script alone: without one it was three buttons that did nothing, with AUTO
+  // shown as pressed whatever the system said. The language switch is links and stays.
+  for (const [path, width] of [['/about/', 1280], ['/about/', 390], ['/en/', 320], [KO_WORK, 390], ['/no-such-page/', 390]]) {
+    test(`the theme switch is not offered: ${path} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      await expect(page.locator('[data-theme-switch]')).toHaveCount(1);
+      await expect(page.locator('[data-theme-switch]')).toBeHidden();
+      for (const b of await page.locator('[data-theme-switch] button').all()) await expect(b).toBeHidden();
+      const langs = page.locator('.foot-controls .seg').first();
+      await expect(langs).toBeVisible();
+      await expect(langs.locator('a').first()).toBeVisible();
+      // What is left of the row still sits inside the footer
+      const [seg, foot] = [await langs.boundingBox(), await page.locator('.site-footer').boundingBox()];
+      expect(seg.x).toBeGreaterThanOrEqual(foot.x);
+      expect(seg.x + seg.width).toBeLessThanOrEqual(foot.x + foot.width);
+    });
+  }
 });
 
 test.describe('page switch', () => {

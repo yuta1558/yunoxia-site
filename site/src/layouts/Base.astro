@@ -163,6 +163,9 @@ const structured = [
         addEventListener('pagereveal', hold);
       })();
     </script>
+    <!-- The theme switch in the footer works by script alone. Without scripts it is not offered: three
+         buttons that do nothing, one of them shown as pressed. The page stays PAPER. -->
+    <noscript><style is:inline>[data-theme-switch] { display: none !important; }</style></noscript>
     {cmsFont && <template data-cms-font={cmsFont}></template>}
   </head>
   <body>
