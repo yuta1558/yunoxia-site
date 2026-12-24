@@ -1,6 +1,7 @@
 ---
 title: Rebuilding this site
-summary: Practising "take it apart, understand it, remake it" on this site itself.
+description: The previous site was plain HTML and JavaScript with no build step. I wrote down what each effect communicates and am rebuilding it as static HTML with Astro.
+summary: Rebuilding a site whose effects I could no longer explain, with the rules written down first.
 status: In progress
 updated: 2026-10-18
 tags: [Astro, three.js, Design]
@@ -12,7 +13,7 @@ The previous site was plain HTML and JavaScript with no build step. The effects 
 
 ## Understand it.
 
-What I settled first wasn't the technology but the rules. For every effect I wrote down what it communicates, what people who prefer reduced motion see instead, and how much of the performance budget it may use. An effect that can't fill in all three doesn't get built.
+I settled the rules before the technology. For every effect I wrote down what it communicates, what people who prefer reduced motion see instead, and how much of the performance budget it may use. An effect that can't fill in all three doesn't get built.
 
 ## Remake it.
 
