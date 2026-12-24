@@ -1,4 +1,5 @@
-// Reading pages: long tokens, tables, print, forced colours, the links on About and the English line on the 404 page.
+// Reading pages: long tokens, tables, print, forced colours, what About claims (its links, HevORT-lite, the Korean
+// page), the English HevORT-lite build class, and the 404 page (its English line, the languages of its labels).
 import { readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -76,7 +77,8 @@ test('contents rows are at least 44px tall', async ({ page }) => {
 
 test('list dashes are drawn but not read aloud', async ({ page }) => {
   await page.goto('/about/');
-  expect(await page.locator('.prose li').first().evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"—" / ""');
+  // Drawn: the dash is the marker. How a browser writes the empty alt text after it is not the point (the next line is).
+  expect(await page.locator('.prose li').first().evaluate((el) => getComputedStyle(el, '::before').content)).toMatch(/^"—"/);
   expect(await page.locator('.prose ul').first().ariaSnapshot()).not.toContain('—');
 });
 
@@ -120,15 +122,150 @@ for (const [path, links] of [
   });
 }
 
-test('About says one page is in Korean: update the sentence when a second one appears', () => {
-  expect(readdirSync('src/content/ko/works').filter((f) => f.endsWith('.md'))).toEqual(['bltouch-troubleshooting.md']);
+// The HevORT-lite Work says the machine was designed and built by someone else and that the owner modifies it.
+// About may name it as proof of modifying only.
+for (const [path, href, modifying, building] of [
+  ['/about/', '/works/hevort-lite/', '改造', '自作'],
+  ['/en/about/', '/en/works/hevort-lite/', 'Modifying', 'building'],
+]) {
+  test(`${path} names HevORT-lite behind modifying, not behind building`, async ({ page }) => {
+    await page.goto(path);
+    const [before, after] = (await page.locator(`main li:has(a[href="${href}"])`).innerText()).split('HevORT-lite');
+    expect(before).toContain(modifying);
+    expect(before).not.toContain(building);
+    expect(after).toContain(building);
+  });
+}
+
+// About says which pages of this site are in Korean ("only", "so far"). It speaks of the page: the Work itself says
+// its Korean version (of the guide) is still being made. A second file here needs both sentences rewritten.
+test('About names every page that is in Korean, and calls it a page', async ({ page }) => {
+  const slugs = readdirSync('src/content/ko/works').filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, ''));
+  expect(slugs).toEqual(['bltouch-troubleshooting']);
+  for (const [path, words] of [
+    ['/about/', /韓国語のページは、いまのところ.+だけです。/],
+    ['/en/about/', /One page is also in Korean so far: /],
+  ]) {
+    await page.goto(path);
+    const sentence = page.locator('main p:has(a[hreflang="ko"])');
+    await expect(sentence).toContainText(words);
+    expect(await sentence.locator('a[hreflang="ko"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(slugs.map((slug) => `/ko/works/${slug}/`));
+  }
+});
+
+// 「180 mm 角クラス」: 180 mm on a side. "180 mm square" beside the unit reads as an area.
+test('the English HevORT-lite page gives the build class as a side length, on one line', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/en/works/hevort-lite/');
+  await page.evaluate(() => document.fonts.ready);
+  const description = await page.locator('meta[name="description"]').getAttribute('content');
+  const spec = page.locator('.specs .desc').first();
+  // The spec line holds the dimension together with no-break spaces: compare with plain ones
+  for (const text of [description, (await spec.innerText()).replaceAll('\u00a0', ' ')]) {
+    expect(text).toContain('180 × 180 mm class');
+    expect(text).not.toContain('mm square');
+  }
+  // "180 × 180 mm" is one piece: no line of the phone layout ends inside it
+  const lines = await spec.evaluate((el, piece) => {
+    const start = el.textContent.replaceAll('\u00a0', ' ').indexOf(piece);
+    const end = start + piece.length;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const bottoms = new Set();
+    let seen = '';
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      for (let i = 0; i < node.length; i++) {
+        const at = seen.length + i;
+        if (at < start || at >= end || !node.data[i].trim()) continue;
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        bottoms.add(Math.round(range.getBoundingClientRect().bottom));
+      }
+      seen += node.data;
+    }
+    return start < 0 ? 0 : bottoms.size;
+  }, '180 × 180 mm');
+  expect(lines).toBe(1);
 });
 
 test('the 404 page has a way back in English', async ({ page }) => {
   const res = await page.goto('/en/no-such-page/');
   expect(res?.status()).toBe(404);
-  const line = page.locator('main p[lang="en"]');
+  const line = page.locator('main p.missing__en[lang="en"]');
   await expect(line).toContainText("This layer isn't printed yet.");
   await expect(line.getByRole('link', { name: 'English top page' })).toHaveAttribute('href', '/en/');
   await expect(line.getByRole('link', { name: 'see the work' })).toHaveAttribute('href', '/en/works/');
+});
+
+// The English line is the secondary one: smaller, muted, and no wider than the Japanese block above it.
+// No pixel literal: every value is read from the page (max-width and font-size resolve from em and rem, not from glyphs).
+for (const width of [320, 390, 1280]) {
+  test(`the 404 page sets its English line below the Japanese text at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/no-such-page/');
+    await page.evaluate(() => document.fonts.ready);
+    const m = await page.evaluate(() => {
+      const style = (el) => getComputedStyle(el);
+      const ja = document.querySelector('.missing__text');
+      const en = document.querySelector('.missing__en');
+      const muted = document.createElement('span');
+      muted.style.color = 'var(--muted)';
+      document.body.append(muted);
+      return {
+        jaMax: parseFloat(style(ja).maxWidth),
+        enMax: parseFloat(style(en).maxWidth),
+        enWidth: en.getBoundingClientRect().width,
+        jaSize: parseFloat(style(ja).fontSize),
+        enSize: parseFloat(style(en).fontSize),
+        jaColor: style(ja).color,
+        enColor: style(en).color,
+        muted: style(muted).color,
+        // The two Japanese sentences break between them, never inside one
+        sentences: [...ja.querySelectorAll(':scope > span')].map((span) => Math.round(span.getBoundingClientRect().height / parseFloat(style(span).lineHeight))),
+        loose: [...ja.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).length,
+        page: document.documentElement.scrollWidth,
+      };
+    });
+    expect(m.enMax).toBeLessThanOrEqual(m.jaMax);
+    expect(m.enWidth).toBeLessThanOrEqual(m.jaMax);
+    expect(m.enSize).toBeLessThan(m.jaSize);
+    expect(m.enColor).toBe(m.muted);
+    expect(m.jaColor).not.toBe(m.muted);
+    // Two sentences and nothing outside them. Each is one line where a sentence is sure to fit: at 320 px that
+    // rests on glyph widths (about 20 px to spare), so there the test only asks for no sideways scroll.
+    expect(m.sentences).toHaveLength(2);
+    expect(m.loose).toBe(0);
+    if (width >= 390) expect(m.sentences).toEqual([1, 1]);
+    expect(m.page).toBe(width);
+  });
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`the muted English line of the 404 page keeps 4.5:1 in the ${theme} theme`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+    await page.goto('/no-such-page/');
+    const ratio = await page.locator('.missing__en').evaluate((el) => {
+      const rgb = (c) => c.match(/[\d.]+/g).map(Number);
+      const lum = ([r, g, b]) => {
+        const [R, G, B] = [r, g, b].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+      };
+      // The ground is the first painted background above the line
+      let ground = el;
+      while (ground && rgb(getComputedStyle(ground).backgroundColor)[3] === 0) ground = ground.parentElement;
+      const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(rgb(getComputedStyle(ground ?? document.documentElement).backgroundColor))];
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+// English labels on a Japanese page say so (WCAG 3.1.2), as the state tag and the step labels of a Work do
+test('the labels of the 404 page that are English are marked as English', async ({ page }) => {
+  await page.goto('/no-such-page/');
+  expect(await page.locator('html').getAttribute('lang')).toBe('ja');
+  const label = page.locator('.missing .eyebrow');
+  await expect(label).toHaveText('Error 404 · Page not found');
+  expect(await label.evaluate((el) => el.closest('[lang]').lang)).toBe('en');
 });
