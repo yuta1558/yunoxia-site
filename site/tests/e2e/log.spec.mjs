@@ -1,6 +1,8 @@
 // Log posts and breadcrumbs of the built site (dist/), and, with PAGES_URL set to a Pages dev server of
-// this checkout with published posts in its local D1 (npx wrangler pages dev, see DEPLOY.md), the parts
-// that Functions and _redirects add. Without PAGES_URL those are skipped: astro preview runs neither.
+// this checkout with published posts in its local D1, the parts that Functions and _redirects add.
+// `npm run test:pages` starts such a server with the posts of tests/fixtures/posts.json and runs them
+// (scripts/test-pages.mjs finds them by the title "on a Pages dev server"; see DEPLOY.md 4-5).
+// Without PAGES_URL they are skipped: astro preview runs neither Functions nor _redirects.
 import { expect, test } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
@@ -143,6 +145,18 @@ test.describe('on a Pages dev server', () => {
       expect((await head.body()).length, path).toBe(0);
       // With posts merged in, the answer is not the static file and carries no validator of it
       expect(head.headers().etag, path).toBeUndefined();
+    }
+  });
+
+  // tests/fixtures/posts.json is what `npm run test:pages` puts into the local D1
+  test('a draft is served nowhere', async ({ request }) => {
+    const drafts = JSON.parse(readFileSync('tests/fixtures/posts.json', 'utf8')).filter((p) => p.status === 'draft');
+    expect(drafts.length).toBeGreaterThan(0);
+    const lists = {};
+    for (const path of ['/sitemap-posts.xml', '/rss.xml', '/updates.json', '/log/', '/', '/en/']) lists[path] = await (await request.get(path)).text();
+    for (const { slug } of drafts) {
+      expect((await request.get(`/log/p/${slug}/`)).status(), slug).toBe(404);
+      for (const [path, body] of Object.entries(lists)) expect(body.includes(`/log/p/${slug}/`), `${slug} in ${path}`).toBe(false);
     }
   });
 
