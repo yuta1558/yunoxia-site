@@ -35,9 +35,11 @@
   }
 
   /* Fallback and companion to the bead: a small dot on links updated since the last visit.
-     Links laid out as grid/flex can mark where the dot goes with a [data-badge] child. */
+     Links laid out as grid/flex can mark where the dot goes with a [data-badge] child.
+     .updated-dot is the same dot in the footer's legend, which says what it means. */
   a[data-updated='true']:not(:has([data-badge]))::after,
-  a[data-updated='true'] [data-badge]::after {
+  a[data-updated='true'] [data-badge]::after,
+  .updated-dot {
     content: '';
     display: inline-block;
     width: 0.4em;
@@ -46,5 +48,9 @@
     border-radius: 50%;
     background: var(--accent);
     vertical-align: 0.15em;
+  }
+
+  .updated-dot {
+    margin: 0 0.6em 0 0;
   }
 </style>
