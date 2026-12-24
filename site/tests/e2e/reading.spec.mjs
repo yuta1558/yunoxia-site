@@ -77,7 +77,8 @@ test('contents rows are at least 44px tall', async ({ page }) => {
 
 test('list dashes are drawn but not read aloud', async ({ page }) => {
   await page.goto('/about/');
-  expect(await page.locator('.prose li').first().evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"—" / ""');
+  // Drawn: the dash is the marker. How a browser writes the empty alt text after it is not the point (the next line is).
+  expect(await page.locator('.prose li').first().evaluate((el) => getComputedStyle(el, '::before').content)).toMatch(/^"—"/);
   expect(await page.locator('.prose ul').first().ariaSnapshot()).not.toContain('—');
 });
 
