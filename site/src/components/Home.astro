@@ -327,6 +327,12 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
       padding: 0 1.25rem 3.5rem;
     }
 
+    /* 13vw is the h1's size at 320px, so nothing changes at the default text size; with the
+       browser's text size raised (200 %), the three lines stay inside the panel instead of being clipped */
+    h1 {
+      font-size: min(var(--step-4), 13vw);
+    }
+
     .logs a {
       flex-direction: column;
       gap: 0.25rem;
