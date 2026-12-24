@@ -120,6 +120,21 @@ for (const [path, links] of [
   });
 }
 
+// The HevORT-lite Work says the machine was designed and built by someone else and that the owner modifies it.
+// About may name it as proof of modifying only.
+for (const [path, href, modifying, building] of [
+  ['/about/', '/works/hevort-lite/', '改造', '自作'],
+  ['/en/about/', '/en/works/hevort-lite/', 'Modifying', 'building'],
+]) {
+  test(`${path} names HevORT-lite behind modifying, not behind building`, async ({ page }) => {
+    await page.goto(path);
+    const [before, after] = (await page.locator(`main li:has(a[href="${href}"])`).innerText()).split('HevORT-lite');
+    expect(before).toContain(modifying);
+    expect(before).not.toContain(building);
+    expect(after).toContain(building);
+  });
+}
+
 test('About says one page is in Korean: update the sentence when a second one appears', () => {
   expect(readdirSync('src/content/ko/works').filter((f) => f.endsWith('.md'))).toEqual(['bltouch-troubleshooting.md']);
 });
