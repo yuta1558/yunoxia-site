@@ -2,10 +2,11 @@
 
 import { rssItems } from './_lib/feed.js';
 import { listPublished } from './_lib/posts.js';
+import { staticPage } from './_lib/shell.js';
 import { siteOrigin } from './_lib/site.js';
 
 export async function onRequestGet(context) {
-  const feed = await context.next();
+  const feed = await staticPage(context);
   if (!context.env.DB || !feed.ok) return feed;
 
   let posts;

@@ -4,10 +4,10 @@
 
 import { postEntry, withNextEntry } from '../_lib/pager.js';
 import { getOldestPublished } from '../_lib/posts.js';
-import { withHtmlHeaders } from '../_lib/shell.js';
+import { staticPage, withHtmlHeaders } from '../_lib/shell.js';
 
 export async function onRequestGet(context) {
-  const page = await context.next();
+  const page = await staticPage(context);
   if (!context.env.DB || !page.ok || !(page.headers.get('Content-Type') || '').includes('text/html')) return page;
 
   try {

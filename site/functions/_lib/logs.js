@@ -3,7 +3,7 @@
 
 import { escapeHtml } from './http.js';
 import { listPublished } from './posts.js';
-import { formatDate, scopeAttrs, withHtmlHeaders } from './shell.js';
+import { formatDate, scopeAttrs, staticPage, withHtmlHeaders } from './shell.js';
 
 const row = (p, scope, hreflang) =>
   `<li${scope}><a${scope} href="/log/p/${escapeHtml(p.slug)}/"${hreflang ? ` hreflang="${hreflang}"` : ''}>` +
@@ -11,12 +11,12 @@ const row = (p, scope, hreflang) =>
   `<span${scope} lang="ja">${escapeHtml(p.title)}</span></a></li>`;
 
 /**
- * Prepends CMS posts to `selector` on the page served by context.next().
+ * Prepends CMS posts to `selector` on the static page behind the Function (staticPage).
  * With `max`, the list is cut back to that many rows (the top page shows the newest few).
  * Any problem (no DB, query error, non-HTML) serves the static page unchanged.
  */
 export async function withCmsPosts(context, { selector, max, hreflang } = {}) {
-  const page = await context.next();
+  const page = await staticPage(context);
   if (!context.env.DB || !page.ok || !(page.headers.get('Content-Type') || '').includes('text/html')) return page;
 
   let posts;

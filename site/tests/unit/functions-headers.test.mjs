@@ -20,7 +20,7 @@ test('updates.json merges posts and sends nosniff', async () => {
   const db = createD1();
   db.raw.prepare("INSERT INTO posts (id, slug, title, content, status, created_at, updated_at, published_at) VALUES ('1','a','t','c','published','2026-01-01','2026-01-02','2026-01-01')").run();
   const next = async () => new Response('{"/x/":"2026-01-01"}', { headers: { 'Content-Type': 'application/json' } });
-  const res = await updates({ env: { DB: db }, next });
+  const res = await updates({ request: new Request('https://x.test/updates.json'), env: { DB: db }, next });
   assert.equal(res.headers.get('X-Content-Type-Options'), NOSNIFF);
   assert.equal(res.headers.get('Cache-Control'), 'public, max-age=0, must-revalidate');
   assert.deepEqual(await res.json(), { '/x/': '2026-01-01', '/log/p/a/': '2026-01-02' });
