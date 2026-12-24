@@ -4,86 +4,119 @@
 // 対象は Research 本文の「7,000 件超（4 系統）」とは別の集合なので、キャプションで定義を書く（定義は src/research/README.md）。
 // 静的な SVG で、JS はない。件数は出典ごとにパネルの見出しに出し、合計は本文に書かない。
 import density from './data/profile-density.json';
+import FigCaption from './FigCaption.astro';
 
 interface Props {
+  /** figure number on the page */
+  fig: number;
   lang?: 'ja' | 'en';
 }
-const { lang = 'ja' } = Astro.props;
+const { fig, lang = 'ja' } = Astro.props;
 
+const locale = lang === 'ja' ? 'ja-JP' : 'en-US';
+const num = (n: number) => n.toLocaleString(locale);
+type Range = readonly [number, number];
 const t = {
   ja: {
-    title: '公開プロファイルの分布',
     names: { orca: 'OrcaSlicer リポジトリ', prusa: 'Prusa 公式バンドル 2.5.12' } as Record<string, string>,
-    count: (n: number) => `${n.toLocaleString('ja-JP')} 件`,
+    count: (n: number) => `${num(n)} 件`,
     xLabel: 'ノズル温度 (°C)',
     yLabel: '最大体積流量 (mm³/s)',
-    caption: (skipped: number, outside: number) =>
-      `OrcaSlicer リポジトリ（2026 年 10 月）と Prusa 公式バンドル 2.5.12（全機種）のフィラメントプロファイルを、` +
-      `継承を解決して 1 件 1 行にし、ノズル温度と最大体積流量で数えた分布。機種ごとに分かれた同じフィラメントの設定も、それぞれ 1 件と数える。` +
-      `方法の節の「7,000 件を超えるプロファイル（4 系統）」とは別の集合。色が濃いほど件数が多い。` +
-      `ノズル温度が 0 の ${skipped.toLocaleString('ja-JP')} 件は数えず、範囲外の ${outside.toLocaleString('ja-JP')} 件は描いていない。` +
-      `同じ温度帯でも流量の設定は大きく散らばり、出典によって分布の形も違う。`,
-    aria: (name: string) => `${name} のプロファイルの分布`,
+    key: '1 マスの件数',
+    // A half-width space only between a digit and Japanese ("2.5.12 の", but "リポジトリの")
+    aria: (name: string, temp: Range, flow: Range, n: number) =>
+      `${name}${/\d$/.test(name) ? ' ' : ''}のプロファイルの分布。最も多いのは ${temp[0]}〜${temp[1]} °C、${flow[0]}〜${flow[1]} mm³/s の ${num(n)} 件。`,
   },
   en: {
-    title: 'How public profiles are distributed',
     names: { orca: 'OrcaSlicer repository', prusa: 'Prusa bundle 2.5.12' } as Record<string, string>,
-    count: (n: number) => `${n.toLocaleString('en-US')} profiles`,
+    count: (n: number) => `${num(n)} profiles`,
     xLabel: 'Nozzle temperature (°C)',
     yLabel: 'Max volumetric flow (mm³/s)',
-    caption: (skipped: number, outside: number) =>
-      `Filament profiles from the OrcaSlicer repository (October 2026) and the official Prusa bundle 2.5.12 (all printers), ` +
-      `with inheritance resolved to one row per profile, counted by nozzle temperature and max volumetric flow. ` +
-      `The same filament split across printers counts once per printer. ` +
-      `This is a different set from the “more than 7,000 profiles (four sources)” in Method. Darker means more profiles. ` +
-      `${skipped.toLocaleString('en-US')} with a nozzle temperature of 0 are not counted, and ${outside.toLocaleString('en-US')} fall outside the plotted range. ` +
-      `Flow settings spread widely even at the same temperature, and the shape differs by source.`,
-    aria: (name: string) => `Distribution of ${name} profiles`,
+    key: 'Profiles per cell',
+    aria: (name: string, temp: Range, flow: Range, n: number) =>
+      `Distribution of ${name} profiles. Most common: ${temp[0]} to ${temp[1]} °C at ${flow[0]} to ${flow[1]} mm³/s, ${num(n)} profiles.`,
   },
 }[lang];
 
 const { x, y } = density;
 const W = 320;
-const H = 220;
-const pad = { l: 42, r: 14, t: 8, b: 30 };
+const H = 236;
+// Room for axis text at 12.8 units: 11.5px on a 320px phone, 14.3px on a 390px one
+const pad = { l: 44, r: 14, t: 10, b: 44 };
 const cw = (W - pad.l - pad.r) / x.bins;
 const ch = (H - pad.t - pad.b) / y.bins;
 const max = Math.max(...Object.values(density.sources).flatMap((s) => s.cells.map((c) => c[2])));
 // Log scale so sparse settings stay visible next to the dense PLA cluster
 const shade = (c: number) => (0.12 + 0.88 * (Math.log1p(c) / Math.log1p(max))).toFixed(3);
+// The key uses the same scale; its last square is the fullest cell of the two panels
+const keySteps = [...[1, 10, 100].filter((n) => n < max), max];
 const xTicks = Array.from({ length: Math.floor((x.max - x.min) / 20) + 1 }, (_, i) => x.min + i * 20);
 const yTicks = Array.from({ length: Math.floor(y.max / 10) + 1 }, (_, i) => i * 10);
 const px = (v: number) => pad.l + ((v - x.min) / (x.max - x.min)) * (W - pad.l - pad.r);
 const py = (v: number) => H - pad.b - (v / y.max) * (H - pad.t - pad.b);
-const panels = Object.entries(density.sources).map(([key, s]) => ({ key, name: t.names[key] ?? key, ...s }));
+const stepX = (x.max - x.min) / x.bins;
+const stepY = (y.max - y.min) / y.bins;
+const panels = Object.entries(density.sources).map(([key, s]) => {
+  const name = t.names[key] ?? key;
+  const [i, j, n] = s.cells.reduce((a, c) => (c[2] > a[2] ? c : a));
+  const temp = [x.min + i * stepX, x.min + (i + 1) * stepX] as const;
+  const flow = [y.min + j * stepY, y.min + (j + 1) * stepY] as const;
+  return { ...s, key, name, aria: t.aria(name, temp, flow, n) };
+});
 ---
 
 <figure class="density">
-  <p class="meta title">{t.title}</p>
   <div class="panels">
     {panels.map((p) => (
       <div class="panel">
         <p class="meta">{p.name} · {t.count(p.n)}</p>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t.aria(p.name)}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={p.aria}>
           {yTicks.map((v) => (
             <g>
               <line class="grid" x1={pad.l} x2={W - pad.r} y1={py(v)} y2={py(v)} />
-              <text class="tick" x={pad.l - 6} y={py(v) + 3} text-anchor="end">{v}</text>
+              <text class="tick" x={pad.l - 6} y={py(v) + 4.5} text-anchor="end">{v}</text>
             </g>
           ))}
           {xTicks.map((v) => (
-            <text class="tick" x={px(v)} y={H - pad.b + 14} text-anchor="middle">{v}</text>
+            <text class="tick" x={px(v)} y={H - pad.b + 22} text-anchor="middle">{v}</text>
           ))}
           {p.cells.map(([i, j, c]) => (
             <rect x={pad.l + i * cw} y={H - pad.b - (j + 1) * ch} width={cw + 0.2} height={ch + 0.2} fill-opacity={shade(c)} />
           ))}
-          <text class="axis" x={(pad.l + W - pad.r) / 2} y={H - 2} text-anchor="middle">{t.xLabel}</text>
-          <text class="axis" transform={`translate(10 ${(pad.t + H - pad.b) / 2}) rotate(-90)`} text-anchor="middle">{t.yLabel}</text>
+          <text class="axis" x={(pad.l + W - pad.r) / 2} y={H - 4} text-anchor="middle">{t.xLabel}</text>
+          <text class="axis" transform={`translate(14 ${(pad.t + H - pad.b) / 2}) rotate(-90)`} text-anchor="middle">{t.yLabel}</text>
         </svg>
       </div>
     ))}
   </div>
-  <figcaption>{t.caption(density.skipped, density.outsideRange)}</figcaption>
+  {/* What the key says is in the caption, and the fullest cell in each panel's label */}
+  <p class="key meta" aria-hidden="true">
+    <span>{t.key}</span>
+    <span class="steps">
+      {keySteps.map((n) => (
+        <span class="step">
+          <svg viewBox="0 0 12 12" focusable="false"><rect width="12" height="12" fill-opacity={shade(n)} /></svg>
+          {num(n)}
+        </span>
+      ))}
+    </span>
+  </p>
+
+  {/* Each text stays on one source line: a line break in the source shows as a gap between Japanese sentences */}
+  <FigCaption fig={fig}>
+    {lang === 'ja' ? (
+      <Fragment>公開プロファイルの分布。同じ温度帯でも流量の設定は大きく散らばり、出典によって分布の形も違う。青が強いほど件数が多い。</Fragment>
+    ) : (
+      <Fragment>How public profiles are distributed. Flow settings spread widely even at the same temperature, and the shape differs by source. Stronger blue means more profiles.</Fragment>
+    )}
+    <Fragment slot="note">
+      {lang === 'ja' ? (
+        <Fragment>OrcaSlicer リポジトリ（<span class="nw">2026 年 10 月</span>）と Prusa 公式バンドル 2.5.12（全機種）のフィラメントプロファイルを、継承を解決して <span class="nw">1 件</span> <span class="nw">1 行</span>にし、ノズル温度と最大体積流量で数えた分布。機種ごとに分かれた同じフィラメントの設定も、それぞれ <span class="nw">1 件</span>と数える。方法の節の「<span class="nw">7,000 件</span>を超えるプロファイル（<span class="nw">4 系統</span>）」とは別の集合。ノズル温度が 0 の <span class="nw">{num(density.skipped)} 件</span>は数えず、範囲外の <span class="nw">{num(density.outsideRange)} 件</span>は描いていない。</Fragment>
+      ) : (
+        <Fragment>Filament profiles from the OrcaSlicer repository (October 2026) and the official Prusa bundle 2.5.12 (all printers), with inheritance resolved to one row per profile, counted by nozzle temperature and max volumetric flow. The same filament split across printers counts once per printer. This is a different set from the "more than 7,000 profiles (four sources)" in Method. The {num(density.skipped)} with a nozzle temperature of 0 are not counted, and {num(density.outsideRange)} fall outside the plotted range.</Fragment>
+      )}
+    </Fragment>
+  </FigCaption>
 </figure>
 
 <style>
@@ -91,17 +124,13 @@ const panels = Object.entries(density.sources).map(([key, s]) => ({ key, name: t
     margin: 2rem 0;
   }
 
-  .title {
-    margin-bottom: 0.75rem;
-  }
-
   .panels {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
     gap: 1.5rem;
   }
 
-  svg {
+  .panel svg {
     display: block;
     width: 100%;
     height: auto;
@@ -121,12 +150,37 @@ const panels = Object.entries(density.sources).map(([key, s]) => ({ key, name: t
   .axis {
     fill: var(--muted);
     font-family: var(--font-sans);
-    font-size: 9px;
+    font-size: 11px;
   }
 
-  figcaption {
-    margin-top: 0.75rem;
-    color: var(--muted);
-    font-size: var(--step--1);
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-top: 1rem;
+  }
+
+  /* On a narrow phone the squares move to their own line together */
+  .steps {
+    display: inline-flex;
+    gap: 1rem;
+  }
+
+  .step {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .step svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  @media (max-width: 48rem) {
+    .tick,
+    .axis {
+      font-size: 12.8px;
+    }
   }
 </style>

@@ -1,0 +1,40 @@
+---
+// The caption every figure on the Research page shares (design system v4, Figure): below the figure, a mono
+// FIG. number and what the figure shows. How it was counted goes in the "note" slot, smaller and muted.
+// The page passes the number, so a figure that is not rendered (ProfileSpace without its CSV) leaves no gap.
+interface Props {
+  fig: number;
+}
+const { fig } = Astro.props;
+---
+
+<figcaption>
+  <p class="shows"><span class="meta">FIG. {fig}</span> <slot /></p>
+  {Astro.slots.has('note') && <p class="how"><slot name="note" /></p>}
+</figcaption>
+
+<style>
+  figcaption {
+    margin-top: 1rem;
+    max-width: var(--measure);
+  }
+
+  .shows {
+    font-size: 0.95rem;
+    line-height: 1.8;
+    text-wrap: pretty;
+  }
+
+  .meta {
+    margin-right: 0.5em;
+    white-space: nowrap;
+  }
+
+  .how {
+    margin-top: 0.75rem;
+    font-size: var(--step--1);
+    line-height: 1.8;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+</style>
