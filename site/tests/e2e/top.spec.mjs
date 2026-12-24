@@ -10,6 +10,8 @@ const TOPS = [
 const numbersIn = (text) => text.match(/\d+(?:[.,]\d+)*/g) ?? [];
 // The number stands by itself in the text, not as part of a longer one
 const holdsNumber = (text, n) => new RegExp(`(?<![\\d.,])${n.replace(/[.]/g, '\\.')}(?![\\d]|[.,]\\d)`).test(text);
+// Lines each element's text takes, from its height: a block or an inline-block has one client rect however many lines it holds
+const lineCounts = (locator) => locator.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))));
 
 for (const { lang, path, research, about, official } of TOPS) {
   test.describe(`top page ${path}`, () => {
@@ -21,6 +23,7 @@ for (const { lang, path, research, about, official } of TOPS) {
         test(`${width}x${height}: the motto, a lead that names the subject and the button are on the first screen`, async ({ page }) => {
           await page.setViewportSize({ width, height });
           await page.goto(path);
+          await page.evaluate(() => document.fonts.ready);
           const lead = page.locator('.hero__lead');
           await expect(lead).toHaveCount(1);
           await expect(lead).toContainText(lang === 'ja' ? 'ゆー' : 'Yu');
@@ -35,7 +38,7 @@ for (const { lang, path, research, about, official } of TOPS) {
           expect(btn.y + btn.height, 'button bottom').toBeLessThanOrEqual(height);
           // Two lines at every width, whatever font is in use: the line count must not hang on a font swap (CLS)
           expect(await lead.locator('span').evaluateAll((els) => els.map((e) => getComputedStyle(e).display))).toEqual(['block', 'block']);
-          expect(await lead.locator('span').evaluateAll((els) => els.map((e) => e.getClientRects().length))).toEqual([1, 1]);
+          expect(await lineCounts(lead.locator('span'))).toEqual([1, 1]);
           // The small labels keep clear of the button
           const sheet = await box('.hero__sheet');
           expect(sheet.y - (btn.y + btn.height)).toBeGreaterThanOrEqual(12);
