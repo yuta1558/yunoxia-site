@@ -123,18 +123,25 @@ test('a Work page whose title has no group keeps the hero in two equal columns',
   }
 });
 
-test('the BLTouch card name keeps to three lines, with its long word whole where the card has room', async ({ page }) => {
+test('the BLTouch card name breaks at the seam of its long word and gives the word no line of its own', async ({ page }) => {
   const name = page.locator('a.card[href="/works/bltouch-troubleshooting/"] .title');
+  const at = async (path, width) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+  };
   for (const path of ['/', '/works/', '/works/hevort-lite/']) {
     for (const width of [320, 390, 600, 768, 900, 1024, 1280, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(path);
-      await page.evaluate(() => document.fonts.ready);
+      await at(path, width);
       expect(await lineCount(name), `${path} at ${width}px`).toBeLessThanOrEqual(3);
       expect(await sideways(page), `${path} at ${width}px`).toBeLessThanOrEqual(0);
-      // One column of cards on a phone: a line holds the word, so it is not split
-      if (width === 390) expect(await groupWhole(name), `${path} at 390px: the word is whole`).toBe(true);
     }
+  }
+  // Two lines where a whole word would cost a third: one column of cards on a phone, three cards in a row.
+  // (A third line also puts the drawing of this card a line lower than its neighbours'.)
+  for (const [path, width] of [['/', 390], ['/works/', 390], ['/works/hevort-lite/', 390], ['/', 1280], ['/works/hevort-lite/', 1280]]) {
+    await at(path, width);
+    expect(await lineCount(name), `${path} at ${width}px: two lines`).toBeLessThanOrEqual(2);
   }
 });
 
