@@ -1,6 +1,7 @@
 // GET /sitemap-posts.xml — published CMS posts (/log/p/<slug>/). The Markdown pages are in sitemap-index.xml.
 // Without a D1 binding (or on a query error) it returns an empty, valid urlset.
 
+import { headOf } from './_lib/http.js';
 import { SLUG_RE } from './_lib/posts.js';
 import { siteOrigin } from './_lib/site.js';
 
@@ -41,3 +42,6 @@ export async function onRequestGet(context) {
     },
   );
 }
+
+// HEAD: no file is behind this path, so without this the asset store answers 404
+export const onRequestHead = headOf(onRequestGet);

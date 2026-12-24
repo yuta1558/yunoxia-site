@@ -1,6 +1,8 @@
 // Log posts and breadcrumbs of the built site (dist/), and, with PAGES_URL set to a Pages dev server of
-// this checkout with published posts in its local D1 (npx wrangler pages dev, see DEPLOY.md), the parts
-// that Functions and _redirects add. Without PAGES_URL those are skipped: astro preview runs neither.
+// this checkout with published posts in its local D1, the parts that Functions and _redirects add.
+// `npm run test:pages` starts such a server with the posts of tests/fixtures/posts.json and runs them
+// (scripts/test-pages.mjs finds them by the title "on a Pages dev server"; see DEPLOY.md 4-5).
+// Without PAGES_URL they are skipped: astro preview runs neither Functions nor _redirects.
 import { expect, test } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
@@ -121,6 +123,41 @@ test.describe('on a Pages dev server', () => {
       expect([res.status(), res.headers().location], path).toEqual([status, to]);
     }
     expect((await request.get('/log/p/no-such-post', { maxRedirects: 0 })).status()).toBe(404);
+  });
+
+  // Pages routes by method: each of these paths needs its Function's onRequestHead, or the asset store
+  // answers (404 where no file exists, the static file's ETag where a Function adds posts to it)
+  test('HEAD answers like GET wherever a Function answers', async ({ request }) => {
+    const [post] = await posts(request);
+    const newest = routes.filter((p) => /^\/log\/\d/.test(p)).sort().at(-1);
+    const expected = {
+      [post]: 200, [post.slice(0, -1)]: 308, '/log/p/no-such-post/': 404, '/sitemap-posts.xml': 200,
+      '/rss.xml': 200, '/updates.json': 200, '/': 200, '/en/': 200, '/log/': 200, [newest]: 200,
+    };
+    // What the server adds per answer, and how the body is framed, says nothing about the page
+    const framing = new Set(['date', 'content-length', 'transfer-encoding', 'connection', 'keep-alive']);
+    const named = (res) => Object.entries(res.headers()).filter(([name]) => !framing.has(name)).sort();
+    for (const [path, status] of Object.entries(expected)) {
+      const get = await request.get(path, { maxRedirects: 0 });
+      const head = await request.head(path, { maxRedirects: 0 });
+      expect([get.status(), head.status()], path).toEqual([status, status]);
+      expect(named(head), path).toEqual(named(get));
+      expect((await head.body()).length, path).toBe(0);
+      // With posts merged in, the answer is not the static file and carries no validator of it
+      expect(head.headers().etag, path).toBeUndefined();
+    }
+  });
+
+  // tests/fixtures/posts.json is what `npm run test:pages` puts into the local D1
+  test('a draft is served nowhere', async ({ request }) => {
+    const drafts = JSON.parse(readFileSync('tests/fixtures/posts.json', 'utf8')).filter((p) => p.status === 'draft');
+    expect(drafts.length).toBeGreaterThan(0);
+    const lists = {};
+    for (const path of ['/sitemap-posts.xml', '/rss.xml', '/updates.json', '/log/', '/', '/en/']) lists[path] = await (await request.get(path)).text();
+    for (const { slug } of drafts) {
+      expect((await request.get(`/log/p/${slug}/`)).status(), slug).toBe(404);
+      for (const [path, body] of Object.entries(lists)) expect(body.includes(`/log/p/${slug}/`), `${slug} in ${path}`).toBe(false);
+    }
   });
 
   test('a post served on another host still names yunoxia.one', async ({ request }) => {

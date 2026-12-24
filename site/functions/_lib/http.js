@@ -34,6 +34,26 @@ export async function readJson(request, maxBytes = 512 * 1024) {
   }
 }
 
+/**
+ * HEAD for a path whose GET a Function answers: the status and headers of that answer, without the body.
+ * Pages routes by method, so without it a HEAD goes past the Function to the asset store, which answers
+ * 404 where no file exists (a CMS post, sitemap-posts.xml) and, where a Function adds posts to a file,
+ * with that file's ETag and length. Use: `export const onRequestHead = headOf(onRequestGet);`
+ * The handler runs as a GET, so the file it merges into arrives with its body. Any error leaves the
+ * visitor's request to the asset store, as it was before.
+ */
+export const headOf = (onRequestGet) => async (context) => {
+  try {
+    const request = new Request(context.request, { method: 'GET' });
+    const res = await onRequestGet({ ...context, request });
+    // Nobody reads the body: let go of what is behind it
+    res.body?.cancel().catch(() => {});
+    return new Response(null, { status: res.status, headers: res.headers });
+  } catch {
+    return context.next(context.request);
+  }
+};
+
 export function escapeHtml(value) {
   return String(value)
     .replaceAll('&', '&amp;')

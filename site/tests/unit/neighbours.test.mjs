@@ -83,7 +83,8 @@ test('withNextEntry leaves a page without a pager, or with a next link, alone', 
 
 const archive = (DB, status = 200) => {
   const page = new Response(ARCHIVE, { status, headers: { 'Content-Type': 'text/html', ETag: '"x"', 'X-Frame-Options': 'DENY' } });
-  return { page, res: archiveEntry({ env: { DB }, next: async () => page }) };
+  const request = new Request('https://x.test/log/2026-10-18-renewal-start/');
+  return { page, res: archiveEntry({ request, env: { DB }, next: async () => page }) };
 };
 
 test('the newest archive entry leads on to the oldest CMS post', async () => {
