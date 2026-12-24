@@ -2,6 +2,7 @@
 
 import { rssItems } from './_lib/feed.js';
 import { listPublished } from './_lib/posts.js';
+import { siteOrigin } from './_lib/site.js';
 
 export async function onRequestGet(context) {
   const feed = await context.next();
@@ -15,8 +16,7 @@ export async function onRequestGet(context) {
   }
   if (!posts.length) return feed;
 
-  const origin = new URL(context.request.url).origin;
-  const items = rssItems(posts, origin);
+  const items = rssItems(posts, siteOrigin(context.request.url));
   if (!items) return feed;
 
   const text = await feed.text();

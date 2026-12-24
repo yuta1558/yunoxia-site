@@ -6,3 +6,14 @@
 /links.html  /about/   301
 /blog.html   /log/     301
 /sitemap.xml  /sitemap-index.xml  301
+
+# Parent levels of existing pages that have no page of their own. One line per exact path.
+/log/p      /log/    301
+/log/p/     /log/    301
+# Log is Japanese only, and Korean has no top page or Works list yet: 302, in case they come
+/en/log     /log/    302
+/en/log/    /log/    302
+/ko         /        302
+/ko/        /        302
+/ko/works   /works/  302
+/ko/works/  /works/  302
