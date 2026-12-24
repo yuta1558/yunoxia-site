@@ -141,6 +141,16 @@ const structured = [
           theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
         document.documentElement.dataset.theme = theme;
+
+        // Page switch: the header holds its place (view-transition-name: site-header) only between two
+        // pages that are both at the top. Scrolled, it is off screen on one side, and a held header
+        // would show at once over the other page's text; without the name it fades with the page.
+        const hold = () => {
+          const header = document.querySelector('.site-header');
+          if (header) header.style.viewTransitionName = scrollY > 0 ? 'none' : '';
+        };
+        addEventListener('pageswap', hold);
+        addEventListener('pagereveal', hold);
       })();
     </script>
     {cmsFont && <template data-cms-font={cmsFont}></template>}
@@ -318,6 +328,10 @@ const structured = [
     min-height: var(--bar-height);
     padding-inline: var(--gutter);
     border-bottom: 1px solid var(--line);
+    /* Held in place through a page switch (global.css). The paper under it is its own: captured on a
+       transparent ground, the text is redrawn heavier for the length of the switch. */
+    background: var(--paper);
+    view-transition-name: site-header;
   }
 
   /* Wordmark: Geist 800, cut into layer lines like a sliced part. Always Geist: the Korean pages swap

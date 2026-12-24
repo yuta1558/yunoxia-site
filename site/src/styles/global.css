@@ -1237,6 +1237,32 @@ html .prose[lang='ko'] > p {
   animation-timing-function: var(--ease-standard);
 }
 
+/* The header (Base.astro: view-transition-name, held only between two pages at the top) keeps its place
+   and its ink through the switch. Its group is not animated, and where both pages show it the new one
+   simply replaces the old: nothing fades, only the underline of the current section changes. When one
+   side has no header to show (a scrolled page), the other side's fades with its page as before. */
+::view-transition-group(site-header) {
+  animation: none;
+}
+
+::view-transition-old(site-header):not(:only-child) {
+  display: none;
+}
+
+::view-transition-new(site-header):not(:only-child) {
+  animation: none;
+}
+
+::view-transition-old(site-header):only-child {
+  animation-duration: var(--dur-fast);
+  animation-timing-function: var(--ease-standard);
+}
+
+::view-transition-new(site-header):only-child {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-standard);
+}
+
 @media (prefers-reduced-motion: reduce) {
   @view-transition {
     navigation: none;
