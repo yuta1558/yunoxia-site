@@ -16,13 +16,13 @@ site/
 ├── DEPLOY.md               # Pages setup, domain, CMS (D1, secrets), HSTS
 ├── public/
 │   ├── _headers            # caching + security headers (see Caching)
-│   ├── _redirects          # old URLs (about.html etc.) → new paths
-│   ├── _routes.json        # which paths run Functions
+│   ├── _redirects          # old URLs (about.html etc.) → new paths; parent levels without a page (/log/p/, /en/log/, /ko/, /ko/works/)
+│   ├── _routes.json        # which paths run Functions (one of them is the newest archive entry, see Rules)
 │   ├── admin/              # CMS admin UI (noindex, strict CSP)
 │   ├── assets/             # immutable images (ogp-v3.png …)
 │   ├── favicon.svg/.ico, apple-touch-icon.png
 │   └── sw.js               # kill switch for the old site's service worker
-├── functions/              # Pages Functions: CMS API, /log/p/<slug>/, CMS posts into /log/, the top pages, RSS, sitemap and updates.json
+├── functions/              # Pages Functions: CMS API, /log/p/<slug>/, CMS posts into /log/, the top pages, RSS, sitemap and updates.json; log/[slug].js gives the newest archive entry its next link (the oldest CMS post)
 ├── migrations/             # D1 schema
 ├── scripts/
 │   ├── build-admin.mjs     # bundles src/admin/editor.ts into public/admin/editor.js (before build and dev)
@@ -36,16 +36,17 @@ site/
 │   ├── admin/editor.ts     # CMS body editor (CodeMirror 6, Obsidian-style live preview)
 │   ├── layouts/Base.astro  # head, header, footer, theme script, bead
 │   ├── components/         # Home (top page, ja/en), WorkPage, WorkCards, SpecList, Phrases, Icon, Tabs, Pagination, Media, toolpath geometry
+│   ├── lib/                # plain .mjs helpers, unit-tested: sheet (sections, nav and sheet numbers), states (Works state: symbol and word), top-works (the top page's three works), work-title + phrases (where a headline may break), nowrap (number with its unit), headline, breadcrumb, jsonld, toc, pages, sections, excerpt
 │   ├── pages/              # index, works, research, log, about, 404, en/*, rss, updates.json, lab/d, lab/components (v4 parts not used by any page yet)
 │   ├── content/            # works (ja/en) and log Markdown
 │   ├── scene/              # top-page WebGL scene (README.md has the effects ledger)
 │   ├── bead/               # molten bead cursor + "updated since last visit" marks
 │   ├── motion/             # reveal.ts: stack / draw / read for blocks that scroll into view (effects ledger rows)
-│   ├── research/           # Research figures
+│   ├── research/           # Research figures; FigCaption is their one caption (FIG. n, the finding, then notes)
 │   ├── i18n/ui.ts          # UI strings and ja/en path mapping
 │   └── styles/global.css   # v4 tokens, type, buttons, section heads, prose, article, form parts, media
 └── tests/
-    ├── e2e/                # Playwright against the built site
+    ├── e2e/                # Playwright against the built site: site (every page), then one spec per area: top, works, research, reading, log, chrome (header, footer, theme, language), admin, no-webgl
     └── unit/
 ```
 
@@ -60,15 +61,24 @@ npm run test:unit
 npm run test:e2e     # needs a build first; set CHROMIUM_PATH to use a preinstalled Chromium
 ```
 
+- `E2E_PORT` moves the suite's preview server off 4399, so several checkouts (git worktrees) can run it at once.
+- `PAGES_URL=http://localhost:8788` (a `wrangler pages dev`, DEPLOY.md 4-5) also runs the tests of what only Functions and `_redirects` do (`log.spec.mjs`: pager chain, redirects, one origin). Without it they are skipped, as in CI.
+
 ## Rules
 
 - **Privacy**: the site never shows the owner's real name, employer, employer product names or location. The e2e suite checks every page, `rss.xml` and `updates.json` against an encoded list (`scripts/forbidden.mjs`); run `node scripts/privacy-check.mjs` before committing. Never spell the strings out in code, commits or PR comments.
 - **Effects**: every effect needs a row in the effects ledger (`src/scene/README.md`): what it conveys, its reduced-motion / no-WebGL fallback, and its performance budget. Reduced motion and no-WebGL keep the static drawing and never request three.js or the bead.
 - **Performance**: Lighthouse (mobile) ≥ 90 on reading pages, ≥ 80 on the top page. `?fps=1` on the top page shows a frame meter for real-device checks (headless Chromium renders WebGL in software, so fps measured there is meaningless).
-- **Fonts**: Zen Kaku Gothic New is served only for the characters the site uses (`scripts/font-subsets.mjs`). Weight 700 is used only by the top h1. CMS post pages (`/log/p/<slug>/`) show characters the build never sees, so they also load a non-blocking full 300/400/500 stylesheet from `/assets/fonts/zen-<hash>/`, holding only the faces the subset lacks (generated and gitignored, written by `font-subsets.mjs`; the path is in `src/styles/fonts.generated.json`; `/log/` names the path in a `<template data-cms-font>` that the post Function turns into the link). Do not import Fontsource's full weight CSS in pages: it adds ~180 KB of render-blocking CSS. Korean pages use Pretendard (devDependency `pretendard`, SIL OFL): `font-subsets.mjs` keeps the 300/400 slices holding characters of `src/content/ko`, `src/pages/ko` and any Hangul elsewhere in `src`, copies them to `/assets/fonts/pretendard-<hash>/` (gitignored) and records `koFont` in `fonts.generated.json`; Base.astro links it on `lang="ko"` pages only.
+- **Fonts**: Zen Kaku Gothic New is served only for the characters the site uses (`scripts/font-subsets.mjs`). Weight 700 is used only by the top h1. CMS post pages (`/log/p/<slug>/`) show characters the build never sees, so they also load a non-blocking full 300/400/500 stylesheet from `/assets/fonts/zen-<hash>/`, holding only the faces the subset lacks (generated and gitignored, written by `font-subsets.mjs`; the path is in `src/styles/fonts.generated.json`; `/log/` names the path in a `<template data-cms-font>` that the post Function turns into the link). Do not import Fontsource's full weight CSS in pages: it adds ~180 KB of render-blocking CSS. Korean pages use Pretendard (devDependency `pretendard`, SIL OFL): `font-subsets.mjs` keeps the 300/400 slices holding characters of `src/content/ko`, `src/pages/ko` and any Hangul elsewhere in `src`, copies them to `/assets/fonts/pretendard-<hash>/` (gitignored) and records `koFont` in `fonts.generated.json`; Base.astro links it on `lang="ko"` pages only. Mono labels take their Japanese from Zen Kaku (`--font-mono`), except on English pages, which show no Japanese in a mono label and would otherwise download it. `Geist Fallback` is a local face (Arial with Geist's metrics, no download) that keeps the font swap from moving text.
 - **Colours**: use the v4 tokens in `global.css` (`--paper`, `--ink`, `--muted`, `--line`, `--pen`, `--panel`, `--band`…), defined for both themes. `--bg` / `--fg` / `--accent` are aliases read at runtime by the scene, the bead and the research figures; keep them.
 - **Typography**: headlines are light (300) and end with a full stop; break Japanese headlines only between phrases (`.phrases` spans). Bold only for the wordmark and the top h1; inline `strong` in prose is 500. The full stop rule covers section heads, prose h2s in Markdown and pages, and Work and Log h1s; for titles it is added in the h1 only (`src/lib/headline.mjs`, also used by CMS posts), so `<title>`, cards and RSS keep the bare title. Names such as "HevORT-lite" get none.
 - **One h1 per page**, `lang` set, no page errors: the e2e suite checks every sitemap page.
+- **Sections**: `src/lib/sheet.mjs` is the one list of top-level sections. The header, the footer nav, `aria-current` and the sheet numbers (hero label, footer row) are built from it; a new section goes there, and no total is typed anywhere.
+- **Numbers**: the Research page is the authority. A number on the top page carries the unit and condition Research gives it (`top.spec.mjs` compares them).
+- **Works**: the top page shows three by rule (`src/lib/top-works.mjs`: newest `updated` first, works about this site last). A title too long for a phone lists where it may break in front matter `phrases`; the parts must spell `title` or the build fails. State names and symbols come from `src/lib/states.mjs` only (◐ WIP, ■ Done; no symbol for planned).
+- **Log archive**: a new Markdown file in `src/content/log/` becomes the newest archive entry, so its path replaces the old one in `public/_routes.json` (a unit test fails until it does). Functions write absolute URLs through `functions/_lib/site.js`, never from the request's host.
+- **Print**: the print block in `global.css` repeats the PAPER token values; change a token there too.
+- **About** says how many pages are in Korean: a second file under `src/content/ko/works/` fails `reading.spec.mjs` until both About pages are edited.
 
 ## Writing Log posts
 
@@ -103,5 +113,5 @@ It authenticates with the `CMS_API_TOKEN` secret of the Pages project, set as a 
 
 ---
 
-**Last Updated**: 2026-10-18
+**Last Updated**: 2026-12-24
 **Maintained By**: yuta1558 / yunoxia.one

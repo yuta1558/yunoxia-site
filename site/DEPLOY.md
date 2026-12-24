@@ -33,6 +33,9 @@ curl -sI $B/ | grep -i cache-control                       # max-age=0, must-rev
 curl -sI $B/nope | head -1                                  # 404
 curl -sI $B/about.html | grep -iE '^(HTTP|location)'        # 301 -> /about/
 curl -sI $B/links.html | grep -iE '^(HTTP|location)'        # 301 -> /about/
+curl -sI $B/log/p/ | grep -iE '^(HTTP|location)'            # 301 -> /log/
+curl -sI $B/en/log/ | grep -iE '^(HTTP|location)'           # 302 -> /log/
+curl -sI $B/ko/works/ | grep -iE '^(HTTP|location)'         # 302 -> /works/
 curl -sI "$B$(curl -s $B/ | grep -o '/_astro/[^"]*\.css' | head -1)" | grep -i cache-control   # immutable
 curl -sI $B/assets/ogp-v2.png | grep -i cache-control       # immutable
 curl -s  $B/robots.txt                                      # Sitemap 行あり、Disallow なし
@@ -63,6 +66,7 @@ HSTS は付け替えとは別に段階的に入れる（1 日 → 1 か月 → 1
 | API | `functions/api/`（posts、auth/login、auth/verify、preview、upload） |
 | 公開ページ | `functions/log/p/[slug].js` → `/log/p/<slug>/` |
 | Log 一覧への差し込み | `functions/log/index.js`（`/log/` の静的 HTML に公開記事を先頭へ追加） |
+| 過去記事から CMS 記事への「次へ」 | `functions/log/[slug].js`（Markdown の最新記事 1 件だけ。いちばん古い CMS 記事への「次へ」を足す。失敗したら静的ページをそのまま返す。対象のパスは `public/_routes.json` に 1 行） |
 | トップの Log への差し込み | `functions/index.js`、`functions/en/index.js`（新しい記事を先頭に、合計 3 件） |
 | 更新マーク | `functions/updates.json.js`（公開記事の更新日時を `/updates.json` に足す） |
 | RSS への差し込み | `functions/rss.xml.js` |
@@ -130,6 +134,8 @@ npx wrangler pages dev                         # http://localhost:8788/admin/
 ```
 
 `wrangler.toml`、`.dev.vars`、`.wrangler/` はコミットしない。
+
+Functions と `_redirects` の動き（前後リンク、リダイレクト、URL のオリジン）は、このサーバーに対して `PAGES_URL=http://localhost:8788 npx playwright test tests/e2e/log.spec.mjs` で確かめる。`PAGES_URL` がなければ該当のテストはスキップされる（CI も同じ）。
 
 ### 4-6. Claude（CLI）から書く
 
