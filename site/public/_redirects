@@ -10,7 +10,9 @@
 # Parent levels of existing pages that have no page of their own. One line per exact path.
 /log/p      /log/    301
 /log/p/     /log/    301
-# Log is Japanese only, and Korean has no top page or Works list yet: 302, in case they come
+# Log is Japanese only, and Korean has no top page or Works list yet: 302, in case they come.
+# A rule wins over a page built at the same path: when one of these gets a page, delete its two lines
+# (tests/e2e/site.spec.mjs, "no redirect rule hides a built page", fails until then).
 /en/log     /log/    302
 /en/log/    /log/    302
 /ko         /        302
