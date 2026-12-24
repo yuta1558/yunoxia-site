@@ -151,6 +151,42 @@ test('About names every page that is in Korean, and calls it a page', async ({ p
   }
 });
 
+// 「180 mm 角クラス」: 180 mm on a side. "180 mm square" beside the unit reads as an area.
+test('the English HevORT-lite page gives the build class as a side length, on one line', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/en/works/hevort-lite/');
+  await page.evaluate(() => document.fonts.ready);
+  const description = await page.locator('meta[name="description"]').getAttribute('content');
+  const spec = page.locator('.specs .desc').first();
+  // The spec line holds the dimension together with no-break spaces: compare with plain ones
+  for (const text of [description, (await spec.innerText()).replaceAll('\u00a0', ' ')]) {
+    expect(text).toContain('180 × 180 mm class');
+    expect(text).not.toContain('mm square');
+  }
+  // "180 × 180 mm" is one piece: no line of the phone layout ends inside it
+  const lines = await spec.evaluate((el, piece) => {
+    const start = el.textContent.replaceAll('\u00a0', ' ').indexOf(piece);
+    const end = start + piece.length;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const bottoms = new Set();
+    let seen = '';
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      for (let i = 0; i < node.length; i++) {
+        const at = seen.length + i;
+        if (at < start || at >= end || !node.data[i].trim()) continue;
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        bottoms.add(Math.round(range.getBoundingClientRect().bottom));
+      }
+      seen += node.data;
+    }
+    return start < 0 ? 0 : bottoms.size;
+  }, '180 × 180 mm');
+  expect(lines).toBe(1);
+});
+
 test('the 404 page has a way back in English', async ({ page }) => {
   const res = await page.goto('/en/no-such-page/');
   expect(res?.status()).toBe(404);
