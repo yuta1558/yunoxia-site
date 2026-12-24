@@ -592,8 +592,15 @@ const structured = [
       gap: 1rem;
     }
 
+    /* As on phones (below): 4px of the row are the link's margin, so its focus ring fits on the screen */
+    .site-header[data-bar='long'] .brand {
+      margin-block: 4px;
+    }
+
     .site-header[data-bar='long'] .brand__word {
-      padding-block: 0.9rem;
+      padding-block: calc(0.9rem - 4px);
+      -webkit-mask-position: 0 -4px;
+      mask-position: 0 -4px;
     }
 
     .site-header[data-bar='long'] nav {
@@ -620,6 +627,20 @@ const structured = [
     /* On the word, so the layer lines start where they always did and the link keeps its height */
     .brand__word {
       padding-block: 0.9rem;
+    }
+
+    /* In the header the link would start at the top edge of the screen, and its focus ring (2px, drawn
+       2px outside) would be cut off there. 4px of the row above and below are the link's margin instead
+       of the word's padding: the row is as tall as before, the link 44px. The mask moves back by the
+       same 4px, so the layer lines cut the word where they did. */
+    .site-header .brand {
+      margin-block: 4px;
+    }
+
+    .site-header .brand__word {
+      padding-block: calc(0.9rem - 4px);
+      -webkit-mask-position: 0 -4px;
+      mask-position: 0 -4px;
     }
 
     /* One 44px row at the default text size; with the browser's text enlarged the items wrap to a second

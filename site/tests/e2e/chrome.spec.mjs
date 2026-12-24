@@ -37,6 +37,37 @@ test.describe('wordmark', () => {
     });
   }
 
+  // Where the bar folds (phones, and the longer Korean bar up to 40rem) the link is as tall as the bar's
+  // first row and starts at the top edge of the screen: a ring drawn outside it was cut off at the top.
+  for (const [path, width] of [['/', 320], ['/', 390], [KO_WORK, 390], [KO_WORK, 600], ['/', 1280]]) {
+    test(`its focus ring is whole on the screen: ${path} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const brand = page.locator('.site-header .brand');
+      await page.keyboard.press('Shift');
+      await brand.focus();
+      expect(await brand.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+      const ring = await brand.evaluate((el) => {
+        const s = getComputedStyle(el);
+        const out = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+        const r = el.getBoundingClientRect();
+        const word = el.querySelector('.brand__word').getBoundingClientRect();
+        const folded = document.querySelector('.site-header nav').getBoundingClientRect().top >= r.bottom;
+        return { width: parseFloat(s.outlineWidth), top: r.top - out, left: r.left - out, right: r.right + out, inside: r.left <= word.left && r.right >= word.right, height: r.height, folded };
+      });
+      expect(ring.folded).toBe(width < 544 || (path === KO_WORK && width < 640));
+      expect(ring.width).toBeGreaterThan(0);
+      expect(ring.top).toBeGreaterThanOrEqual(0);
+      expect(ring.left).toBeGreaterThanOrEqual(0);
+      expect(ring.right).toBeLessThanOrEqual(width);
+      // The ring goes round the word, not through it
+      expect(ring.inside).toBe(true);
+      // Folded, the link is still a touch target (44px; half a pixel for the rounding of the line box)
+      if (ring.folded) expect(ring.height).toBeGreaterThan(43.5);
+    });
+  }
+
   test('keeps its name, and its shape on Korean pages', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('link', { name: 'yunoxia ホーム' })).toHaveCount(2);
