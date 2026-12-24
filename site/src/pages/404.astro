@@ -25,6 +25,8 @@ import Base from '../layouts/Base.astro';
         <a class="btn btn--dark" href="/">トップに戻る</a>
         <a class="btn btn--line" href="/works/">作ったものを見る</a>
       </p>
+      {/* Every missing URL gets this one page, /en/ ones included: one line for readers of English */}
+      <p class="missing__en" lang="en">This layer isn't printed yet. The page has moved, or the URL is wrong. Start from the <a href="/en/">English top page</a>, or <a href="/en/works/">see the work</a>.</p>
     </div>
   </section>
 </Base>
@@ -90,5 +92,21 @@ import Base from '../layouts/Base.astro';
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
+  }
+
+  .missing__en {
+    max-width: 34em;
+    font-family: var(--font-sans);
+    line-height: 1.7;
+    letter-spacing: 0;
+  }
+
+  /* Links in running text: the underline of .prose a (WCAG 1.4.1) */
+  .missing__en a {
+    text-decoration-color: var(--muted);
+  }
+
+  .missing__en a:hover {
+    text-decoration-color: var(--pen);
   }
 </style>
