@@ -1,4 +1,5 @@
-// Reading pages: long tokens, tables, print, forced colours, the links on About and the English line on the 404 page.
+// Reading pages: long tokens, tables, print, forced colours, what About claims (its links, HevORT-lite, the Korean
+// page), the English HevORT-lite build class, and the 404 page (its English line, the languages of its labels).
 import { readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -190,7 +191,7 @@ test('the English HevORT-lite page gives the build class as a side length, on on
 test('the 404 page has a way back in English', async ({ page }) => {
   const res = await page.goto('/en/no-such-page/');
   expect(res?.status()).toBe(404);
-  const line = page.locator('main p[lang="en"]');
+  const line = page.locator('main p.missing__en[lang="en"]');
   await expect(line).toContainText("This layer isn't printed yet.");
   await expect(line.getByRole('link', { name: 'English top page' })).toHaveAttribute('href', '/en/');
   await expect(line.getByRole('link', { name: 'see the work' })).toHaveAttribute('href', '/en/works/');
@@ -258,3 +259,12 @@ for (const theme of ['light', 'dark']) {
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 }
+
+// English labels on a Japanese page say so (WCAG 3.1.2), as the state tag and the step labels of a Work do
+test('the labels of the 404 page that are English are marked as English', async ({ page }) => {
+  await page.goto('/no-such-page/');
+  expect(await page.locator('html').getAttribute('lang')).toBe('ja');
+  const label = page.locator('.missing .eyebrow');
+  await expect(label).toHaveText('Error 404 · Page not found');
+  expect(await label.evaluate((el) => el.closest('[lang]').lang)).toBe('en');
+});

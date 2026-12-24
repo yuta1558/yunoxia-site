@@ -24,3 +24,16 @@ test('tocMarkup needs two sections and numbers the rows', () => {
 test('tocFromText escapes plain heading text', () => {
   assert.deepEqual(tocFromText([{ slug: 'x', text: '<b>&' }]), [{ id: 'x', html: '&lt;b&gt;&amp;' }]);
 });
+
+test('the label is English on a Japanese page and says so; the nav keeps its Japanese name', () => {
+  const out = tocMarkup([
+    { id: 's1', html: 'a' },
+    { id: 's2', html: 'b' },
+  ]);
+  assert.equal(
+    out,
+    '<aside class="toc"><p class="meta" lang="en">Contents</p><nav aria-label="目次" data-toc><a href="#s1"><span>01</span>a</a><a href="#s2"><span>02</span>b</a></nav></aside>',
+  );
+  // A caller on a page in another language names the nav itself
+  assert.match(tocMarkup([{ id: 'a', html: 'a' }, { id: 'b', html: 'b' }], 'Contents'), /<nav aria-label="Contents" data-toc>/);
+});

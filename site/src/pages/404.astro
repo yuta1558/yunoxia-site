@@ -18,7 +18,8 @@ import Base from '../layouts/Base.astro';
       <text x="140" y="80" text-anchor="middle">LAYER 404 · NOT PRINTED</text>
     </svg>
     <div class="missing__copy">
-      <p class="eyebrow">Error 404 · Page not found</p>
+      {/* The label is English on this Japanese page: say so */}
+      <p class="eyebrow" lang="en">Error 404 · Page not found</p>
       <h1 class="page-title phrases"><span>この層は、</span><br /><span>まだ積まれていない。</span></h1>
       {/* Two sentences: the line breaks between them, not inside one */}
       <p class="missing__text phrases"><span>ページが移動したか、URL が違う。</span><span>作ったものの一覧から探せる。</span></p>
