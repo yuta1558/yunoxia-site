@@ -87,6 +87,9 @@ for (const { lang, path, research, about, official } of TOPS) {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(path);
         await expect(page.locator('.hero__sheet')).toHaveText(/^Sheet 01 \/ \d{2}$/);
+        // One count for both labels (lib/sheet.mjs): the hero's number and total are the footer's
+        const hero = (await page.locator('.hero__sheet').textContent()).trim().toUpperCase();
+        await expect(page.locator('.foot-sheet')).toContainText(`${hero} · REV`);
         await expect(page.locator('.top-scene__fallback')).toBeVisible();
         await expect(page.locator('.top-scene__fallback text')).toBeHidden();
         // The dimension line stays (a vertical line has no width, so measure its height)

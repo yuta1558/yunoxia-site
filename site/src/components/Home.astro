@@ -10,6 +10,7 @@ import Phrases from './Phrases.astro';
 import { contour } from './toolpath';
 import { type Lang, localPath } from '../i18n/ui';
 import { topWorks } from '../lib/top-works.mjs';
+import { sheetOf } from '../lib/sheet.mjs';
 
 interface Props {
   // The top page exists in Japanese and English only
@@ -21,6 +22,8 @@ const { lang } = Astro.props;
 const works = topWorks(await getCollection(lang === 'en' ? 'worksEn' : 'works'));
 const logs = (await getCollection('log')).sort((a, b) => +b.data.date - +a.data.date).slice(0, 3);
 const fmt = (d: Date) => d.toISOString().slice(0, 10).replaceAll('-', '.');
+// The hero's sheet label: the number and the total are counted in lib/sheet.mjs, as in the footer's bottom row
+const sheet = `Sheet ${sheetOf('/')}`;
 
 // Every number here comes from the Research page, with its unit and its condition; nothing is decorative.
 // tests/e2e/top.spec.mjs checks each reading against the Research page of the same language.
@@ -31,7 +34,6 @@ const t = {
     lead: ['ゆーの制作と研究。', '軸は 3D プリンティング。'],
     heroCta: '作ったものを見る',
     steps: ['01 分解 — 造形物を層のかたまりに分ける', '02 理解 — 一層ずつ測り、形を数値にする', '03 作り替え — 測った形を描き直し、刷り直す'],
-    sheet: 'Sheet 01 / 05',
     worksTitle: ['作ったもの。', '直したもの。'],
     worksText: '既製品や仕組みを開けて中を見て、物理量に分けて理解し、他の人も使える道具にする。その記録。',
     worksCta: 'Works 一覧',
@@ -60,7 +62,6 @@ const t = {
     lead: ['Making and research by Yu,', 'centred on 3D printing.'],
     heroCta: 'See the work',
     steps: ['01 Take apart — split the part into blocks of layers', '02 Understand — measure each layer, turn the shape into numbers', '03 Remake — redraw the measured shape and print it again'],
-    sheet: 'Sheet 01 / 05',
     worksTitle: ['Things made.', 'Things fixed.'],
     worksText: 'I open up products and systems, break them down into physical quantities, and turn what I learn into tools others can use. This is the record.',
     worksCta: 'All works',
@@ -111,7 +112,7 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
     </p>
     <a class="btn btn--light" href={localPath(lang, '/works/')}>{t.heroCta}</a>
   </div>
-  <p class="hero__sheet meta">{t.sheet}</p>
+  <p class="hero__sheet meta">{sheet}</p>
 </section>
 
 <section class="band-section">
