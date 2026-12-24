@@ -251,6 +251,9 @@ for (const { lang, path, research, about, official } of TOPS) {
       expect(hrefs.filter((h) => h.includes('yunoxia-renewal'))).toEqual([]);
       const description = await page.locator('meta[name="description"]').getAttribute('content');
       expect(description).toContain('3D');
+      // The research is named as the Research page names it: filament profiles (設定), converted between slicers
+      expect(description).toContain(lang === 'ja' ? 'フィラメント設定' : 'filament profiles');
+      expect(description).not.toMatch(/slicer profiles/i);
       expect(await page.locator('meta[property="og:description"]').getAttribute('content')).toBe(description);
       // The motto is the title; the description does not say it again
       const title = await page.title();
