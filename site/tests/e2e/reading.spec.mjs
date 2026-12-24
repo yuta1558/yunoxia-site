@@ -135,8 +135,20 @@ for (const [path, href, modifying, building] of [
   });
 }
 
-test('About says one page is in Korean: update the sentence when a second one appears', () => {
-  expect(readdirSync('src/content/ko/works').filter((f) => f.endsWith('.md'))).toEqual(['bltouch-troubleshooting.md']);
+// About says which pages of this site are in Korean ("only", "so far"). It speaks of the page: the Work itself says
+// its Korean version (of the guide) is still being made. A second file here needs both sentences rewritten.
+test('About names every page that is in Korean, and calls it a page', async ({ page }) => {
+  const slugs = readdirSync('src/content/ko/works').filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, ''));
+  expect(slugs).toEqual(['bltouch-troubleshooting']);
+  for (const [path, words] of [
+    ['/about/', /韓国語のページは、いまのところ.+だけです。/],
+    ['/en/about/', /One page is also in Korean so far: /],
+  ]) {
+    await page.goto(path);
+    const sentence = page.locator('main p:has(a[hreflang="ko"])');
+    await expect(sentence).toContainText(words);
+    expect(await sentence.locator('a[hreflang="ko"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(slugs.map((slug) => `/ko/works/${slug}/`));
+  }
 });
 
 test('the 404 page has a way back in English', async ({ page }) => {
