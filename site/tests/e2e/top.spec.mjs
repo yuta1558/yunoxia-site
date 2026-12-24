@@ -94,12 +94,18 @@ for (const { lang, path, research, about, official } of TOPS) {
         test(`no sideways scroll at ${width}px, and no phrase of the statement runs out of the band`, async ({ page }) => {
           await page.setViewportSize({ width, height: 740 });
           await page.goto(path);
+          await page.evaluate(() => document.fonts.ready);
           expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
           const out = await page.evaluate(() => {
             const band = document.querySelector('.dark').getBoundingClientRect();
             return [...document.querySelectorAll('.statement span')].filter((s) => s.getBoundingClientRect().right > band.right + 0.5).map((s) => s.textContent);
           });
           expect(out).toEqual([]);
+          // A line breaks only between phrases: no phrase is broken inside, and a particle is never a phrase
+          // of its own (「でも、」 stays with its noun, or it stands alone on a line of a narrow phone)
+          const phrases = page.locator('.statement span:not(:has(span))');
+          for (const [i, lines] of (await lineCounts(phrases)).entries()) expect(lines, await phrases.nth(i).textContent()).toBe(1);
+          if (lang === 'ja') expect(await phrases.allTextContents()).toEqual(expect.arrayContaining(['同じ', 'フィラメントでも、']));
         });
       }
 
