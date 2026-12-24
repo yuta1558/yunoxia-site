@@ -16,7 +16,6 @@ export const ui = {
     footerNav: 'フッター',
     contact: '問い合わせ',
     language: '言語',
-    logLabel: 'Log',
     updated: '更新',
     ogLocale: 'ja_JP',
   },
@@ -30,7 +29,6 @@ export const ui = {
     footerNav: 'Footer',
     contact: 'Contact',
     language: 'Language',
-    logLabel: 'Log (ja)',
     updated: 'updated',
     ogLocale: 'en_US',
   },
@@ -44,7 +42,6 @@ export const ui = {
     footerNav: '푸터',
     contact: '문의',
     language: '언어',
-    logLabel: 'Log (ja)',
     updated: '업데이트',
     ogLocale: 'ko_KR',
   },
@@ -69,7 +66,7 @@ const koPaths = new Set(
 );
 
 /** The page's path without its language prefix, with a trailing slash */
-const basePath = (pathname: string) => {
+export const basePath = (pathname: string) => {
   const path = pathname.endsWith('/') ? pathname : `${pathname}/`;
   const lang = langOf(path);
   return lang === 'ja' ? path : path.slice(3) || '/';

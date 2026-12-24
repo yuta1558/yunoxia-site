@@ -5,9 +5,10 @@ import '@fontsource-variable/geist-mono';
 import '../styles/fonts.generated.css';
 import '../styles/global.css';
 import Bead from '../bead/Bead.astro';
-import { LANGS, langOf, localPath, ui, versionLabel, versionsOf, type Lang } from '../i18n/ui';
+import { LANGS, basePath, langOf, localPath, ui, versionLabel, versionsOf, type Lang } from '../i18n/ui';
 import { koFont } from '../styles/fonts.generated.json';
 import { jsonLdString, webSite } from '../lib/jsonld.mjs';
+import { NAV_SECTIONS, sectionOf, sheetOf } from '../lib/sheet.mjs';
 
 interface Props {
   title?: string;
@@ -56,14 +57,19 @@ const alternates = others.length
 // The header keeps one link: English from Japanese, Japanese from the others
 const headerLang: Lang | undefined = lang === 'ja' ? (versions.en ? 'en' : versions.ko ? 'ko' : undefined) : versions.ja ? 'ja' : undefined;
 
-const nav = [
-  // Korean has no Works list, Research or About of its own: those links lead to the Japanese pages
-  { href: localPath(lang, '/works/'), label: 'Works', hreflang: lang === 'ko' ? 'ja' : undefined },
-  { href: localPath(lang, '/research/'), label: 'Research', hreflang: lang === 'ko' ? 'ja' : undefined },
-  { href: '/log/', label: t.logLabel, hreflang: lang !== 'ja' ? 'ja' : undefined },
-  { href: localPath(lang, '/about/'), label: 'About', hreflang: lang === 'ko' ? 'ja' : undefined },
-];
 const current = Astro.url.pathname;
+// The section the page belongs to, whatever its language: the header underlines it and the footer numbers
+// it as a sheet. Header, footer nav and sheet numbers come from one list (src/lib/sheet.mjs).
+const base = basePath(current);
+const section = sectionOf(base);
+const sheet = sheetOf(base);
+const nav = NAV_SECTIONS.map((s) => {
+  const href = localPath(lang, s.path);
+  // English has no Log, Korean has no Works list, Research or About of its own: those links lead to the
+  // Japanese pages, and say so before the tap
+  const toJa = lang !== 'ja' && langOf(href) === 'ja';
+  return { id: s.id, href, label: toJa ? `${s.label} (ja)` : s.label, hreflang: toJa ? 'ja' : undefined };
+});
 // Footer: the build date as the sheet's revision (JST)
 const rev = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' })
   .format(new Date())
@@ -138,7 +144,7 @@ const structured = [
               <a
                 href={item.href}
                 hreflang={item.hreflang}
-                aria-current={current.startsWith(item.href) ? 'page' : undefined}
+                aria-current={section?.id === item.id ? 'page' : undefined}
               >
                 {item.label}
               </a>
@@ -194,7 +200,7 @@ const structured = [
       </div>
       <div class="foot-sheet meta">
         <span>© {year} yunoxia</span>
-        <span>REV <time datetime={rev.replaceAll('.', '-')}>{rev}</time></span>
+        <span>{sheet && `SHEET ${sheet} · `}REV <time datetime={rev.replaceAll('.', '-')}>{rev}</time></span>
       </div>
     </footer>
 
