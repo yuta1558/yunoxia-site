@@ -1,4 +1,6 @@
 ---
+import { nowrapHtml } from '../lib/nowrap.mjs';
+
 // SpecList (design system v4): a heavy ink rule on top, a mono label, a light large numeral with a
 // small mono unit, and one line of explanation. Four columns, two on phones. Used on the top page
 // and on Works pages whose front matter has `specs`.
@@ -24,7 +26,8 @@ const { items } = Astro.props as { items: Item[] };
         <span class:list={['num', { 'num--long': s.v.length > 6 }]}>{s.v}</span>
         {s.u && <span class="unit">{s.u}</span>}
       </dd>
-      {s.t && <dd class="desc">{s.t}</dd>}
+      {/* A number never leaves its unit or counter at a line end (lib/nowrap.mjs escapes the text) */}
+      {s.t && <dd class="desc" set:html={nowrapHtml(s.t)} />}
     </div>
   ))}
 </dl>
