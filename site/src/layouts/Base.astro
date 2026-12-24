@@ -5,7 +5,7 @@ import '@fontsource-variable/geist-mono';
 import '../styles/fonts.generated.css';
 import '../styles/global.css';
 import Bead from '../bead/Bead.astro';
-import { LANGS, basePath, currentLabel, langOf, localPath, topLabel, ui, versionLabel, versionsOf } from '../i18n/ui';
+import { LANGS, basePath, currentLabel, jaMarked, langOf, localPath, topLabel, ui, versionLabel, versionsOf } from '../i18n/ui';
 import { koFont } from '../styles/fonts.generated.json';
 import { jsonLdString, webSite } from '../lib/jsonld.mjs';
 import { NAV_SECTIONS, sectionOf, sheetOf } from '../lib/sheet.mjs';
@@ -44,6 +44,10 @@ const siteName = 'yunoxia';
 const fullTitle = title ? `${title} — ${siteName}` : `${siteName} — ${t.siteTagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL('/assets/ogp-v3.png', Astro.site);
+// The browser's bars (theme-color) take the --paper of each theme in global.css; a unit test compares
+// them (tests/unit/theme-color.test.mjs). Typed here and nowhere else: each meta also keeps its own value
+// in data-paper, and the head and footer scripts, which rewrite `content`, read the values from there.
+const paper = { light: '#efece5', dark: '#0d1430' };
 
 // The page in its other languages: hreflang alternates, og:locale, the header link and the footer switch
 const versions = versionsOf(Astro.url.pathname);
@@ -57,10 +61,12 @@ const alternates = others.length
 // The language link is always there, in the header and in the footer switch. A page with other versions
 // lists every one of them. A page without (Log, its posts, 404) links to the other language's top page,
 // and the hidden text says so; that page is not a translation, so it adds no hreflang alternate above.
+// A link to a version of the page says so with rel="alternate": the update marks (src/bead/updates.ts)
+// pass over it as they pass over the page's own links.
 const elsewhere = lang === 'ja' ? 'en' : 'ja';
 const langLinks = others.length
-  ? others.map((l) => ({ lang: l, href: versions[l]!, label: versionLabel[l] }))
-  : [{ lang: elsewhere, href: localPath(elsewhere, '/'), label: topLabel[elsewhere] }];
+  ? others.map((l) => ({ lang: l, href: versions[l]!, label: versionLabel[l], rel: 'alternate' }))
+  : [{ lang: elsewhere, href: localPath(elsewhere, '/'), label: topLabel[elsewhere], rel: undefined }];
 // Korean has no top page: the wordmark leads to the Japanese one
 const home = localPath(lang, '/');
 const homeLang = langOf(home) === lang ? undefined : langOf(home);
@@ -74,10 +80,12 @@ const sheet = sheetOf(base);
 const nav = NAV_SECTIONS.map((s) => {
   const href = localPath(lang, s.path);
   // English has no Log, Korean has no Works list, Research or About of its own: those links lead to the
-  // Japanese pages, and say so before the tap
-  const toJa = lang !== 'ja' && langOf(href) === 'ja';
-  return { id: s.id, href, label: toJa ? `${s.label} (ja)` : s.label, hreflang: toJa ? 'ja' : undefined };
+  // Japanese pages, and say so before the tap: "(ja)" to the eye, the same in words to a screen reader
+  const ja = lang !== 'ja' && langOf(href) === 'ja' ? jaMarked(lang, s.label) : undefined;
+  return { id: s.id, href, label: ja?.label ?? s.label, name: ja?.name, hreflang: ja && 'ja' };
 });
+// The feed is the Log's, Japanese like it
+const rss = lang === 'ja' ? { label: 'RSS', name: undefined } : jaMarked(lang, 'RSS');
 // Footer: the build date as the sheet's revision (JST)
 const rev = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' })
   .format(new Date())
@@ -123,8 +131,8 @@ const structured = [
     <meta name="twitter:card" content="summary_large_image" />
     {structured.map((data) => <script type="application/ld+json" set:html={jsonLdString(data)} />)}
 
-    <meta name="theme-color" content="#efece5" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0d1430" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content={paper.light} media="(prefers-color-scheme: light)" data-paper={paper.light} />
+    <meta name="theme-color" content={paper.dark} media="(prefers-color-scheme: dark)" data-paper={paper.dark} />
 
     <!-- Apply the theme before first paint. A stored 'light' / 'dark' wins; nothing stored is AUTO
          (the system preference). html[data-theme] always holds the resolved theme: the scene and the
@@ -135,8 +143,10 @@ const structured = [
         let theme;
         try { theme = localStorage.getItem('theme'); } catch {}
         if (theme === 'light' || theme === 'dark') {
-          // A stored choice also colours the browser's bars: both metas take that theme's paper
-          for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = theme === 'dark' ? '#0d1430' : '#efece5';
+          // A stored choice also colours the browser's bars: both metas take that theme's paper, which
+          // the meta of that theme keeps in data-paper
+          const own = document.querySelector('meta[name="theme-color"][media*="' + theme + '"]');
+          for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = own.dataset.paper;
         } else {
           theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
@@ -153,6 +163,9 @@ const structured = [
         addEventListener('pagereveal', hold);
       })();
     </script>
+    <!-- The theme switch in the footer works by script alone. Without scripts it is not offered: three
+         buttons that do nothing, one of them shown as pressed. The page stays PAPER. -->
+    <noscript><style is:inline>[data-theme-switch] { display: none !important; }</style></noscript>
     {cmsFont && <template data-cms-font={cmsFont}></template>}
   </head>
   <body>
@@ -166,6 +179,7 @@ const structured = [
               <a
                 href={item.href}
                 hreflang={item.hreflang}
+                aria-label={item.name}
                 aria-current={section?.id === item.id ? 'page' : undefined}
               >
                 {item.label}
@@ -175,7 +189,7 @@ const structured = [
         </ul>
       </nav>
       {langLinks.map((l) => (
-        <a class="lang" href={l.href} hreflang={l.lang} lang={l.lang}>
+        <a class="lang" href={l.href} hreflang={l.lang} lang={l.lang} rel={l.rel}>
           {l.lang.toUpperCase()}<span class="sr-only"> — {l.label}</span>
         </a>
       ))}
@@ -192,13 +206,13 @@ const structured = [
       </div>
       <nav class="foot-nav" aria-label={t.footerNav}>
         {nav.map((item) => (
-          <a href={item.href} hreflang={item.hreflang}>{item.label}</a>
+          <a href={item.href} hreflang={item.hreflang} aria-label={item.name}>{item.label}</a>
         ))}
       </nav>
       <div class="foot-links">
         {/* Keep Cloudflare Email Obfuscation off this link; set:html writes the comments out verbatim */}
         <Fragment set:html="<!--email_off-->" /><a href="mailto:contact@yunoxia.one">{t.contact}</a><Fragment set:html="<!--/email_off-->" />
-        <a href="/rss.xml" hreflang={lang === 'ja' ? undefined : 'ja'}>{t.rss}</a>
+        <a href="/rss.xml" hreflang={lang === 'ja' ? undefined : 'ja'} aria-label={rss.name}>{rss.label}</a>
       </div>
       <div class="foot-controls">
         <div class="seg" role="group" aria-label={t.language}>
@@ -209,7 +223,7 @@ const structured = [
                 {l.toUpperCase()}<span class="sr-only"> — {currentLabel[l]}</span>
               </span>
             ) : link ? (
-              <a href={link.href} hreflang={l} lang={l}>
+              <a href={link.href} hreflang={l} lang={l} rel={link.rel}>
                 {l.toUpperCase()}<span class="sr-only"> — {link.label}</span>
               </a>
             ) : null;
@@ -238,7 +252,9 @@ const structured = [
         const root = document.documentElement;
         const system = matchMedia('(prefers-color-scheme: dark)');
         const metas = document.querySelectorAll('meta[name="theme-color"]');
-        const paper = { light: '#efece5', dark: '#0d1430' };
+        // Each meta keeps the paper of its own theme in data-paper; `content` is what gets rewritten
+        const paper = {};
+        for (const m of metas) paper[m.media.includes('dark') ? 'dark' : 'light'] = m.dataset.paper;
         let choice = 'auto';
         const read = () => {
           choice = 'auto';
@@ -251,7 +267,7 @@ const structured = [
           const theme = choice === 'auto' ? (system.matches ? 'dark' : 'light') : choice;
           if (root.dataset.theme !== theme) root.dataset.theme = theme;
           // Browser bars: a choice puts its paper in both metas; AUTO gives each media query its own again
-          for (const m of metas) m.content = paper[choice === 'auto' ? (m.media.includes('dark') ? 'dark' : 'light') : theme];
+          for (const m of metas) m.content = choice === 'auto' ? m.dataset.paper : paper[theme];
           for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.choice === choice));
         };
         read();
@@ -527,6 +543,13 @@ const structured = [
     transition: none;
   }
 
+  /* The labels touch, and one later in the row is painted over the one before it: lifted, a focused label
+     shows its whole ring over a chosen (filled) neighbour */
+  .seg > :focus-visible {
+    position: relative;
+    z-index: 1;
+  }
+
   .foot-sheet {
     grid-column: 1 / -1;
     display: flex;
@@ -580,8 +603,15 @@ const structured = [
       gap: 1rem;
     }
 
+    /* As on phones (below): 4px of the row are the link's margin, so its focus ring fits on the screen */
+    .site-header[data-bar='long'] .brand {
+      margin-block: 4px;
+    }
+
     .site-header[data-bar='long'] .brand__word {
-      padding-block: 0.9rem;
+      padding-block: calc(0.9rem - 4px);
+      -webkit-mask-position: 0 -4px;
+      mask-position: 0 -4px;
     }
 
     .site-header[data-bar='long'] nav {
@@ -608,6 +638,20 @@ const structured = [
     /* On the word, so the layer lines start where they always did and the link keeps its height */
     .brand__word {
       padding-block: 0.9rem;
+    }
+
+    /* In the header the link would start at the top edge of the screen, and its focus ring (2px, drawn
+       2px outside) would be cut off there. 4px of the row above and below are the link's margin instead
+       of the word's padding: the row is as tall as before, the link 44px. The mask moves back by the
+       same 4px, so the layer lines cut the word where they did. */
+    .site-header .brand {
+      margin-block: 4px;
+    }
+
+    .site-header .brand__word {
+      padding-block: calc(0.9rem - 4px);
+      -webkit-mask-position: 0 -4px;
+      mask-position: 0 -4px;
     }
 
     /* One 44px row at the default text size; with the browser's text enlarged the items wrap to a second

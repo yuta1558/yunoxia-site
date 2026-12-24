@@ -19,6 +19,8 @@ test.describe('wordmark', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
       await page.goto('/');
+      // The two crops below must differ by the ring alone, not by a font that arrives between them
+      await page.evaluate(() => document.fonts.ready);
       for (const where of ['.site-header', '.site-footer']) {
         const brand = page.locator(`${where} .brand`);
         await brand.scrollIntoViewIfNeeded();
@@ -34,6 +36,37 @@ test.describe('wordmark', () => {
         // The layer-line mask used to cut the outline off: the two crops were identical
         expect(plain.equals(focused), `${where}: the focused wordmark must look different`).toBe(false);
       }
+    });
+  }
+
+  // Where the bar folds (phones, and the longer Korean bar up to 40rem) the link is as tall as the bar's
+  // first row and starts at the top edge of the screen: a ring drawn outside it was cut off at the top.
+  for (const [path, width] of [['/', 320], ['/', 390], [KO_WORK, 390], [KO_WORK, 600], ['/', 1280]]) {
+    test(`its focus ring is whole on the screen: ${path} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const brand = page.locator('.site-header .brand');
+      await page.keyboard.press('Shift');
+      await brand.focus();
+      expect(await brand.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+      const ring = await brand.evaluate((el) => {
+        const s = getComputedStyle(el);
+        const out = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+        const r = el.getBoundingClientRect();
+        const word = el.querySelector('.brand__word').getBoundingClientRect();
+        const folded = document.querySelector('.site-header nav').getBoundingClientRect().top >= r.bottom;
+        return { width: parseFloat(s.outlineWidth), top: r.top - out, left: r.left - out, right: r.right + out, inside: r.left <= word.left && r.right >= word.right, height: r.height, folded };
+      });
+      expect(ring.folded).toBe(width < 544 || (path === KO_WORK && width < 640));
+      expect(ring.width).toBeGreaterThan(0);
+      expect(ring.top).toBeGreaterThanOrEqual(0);
+      expect(ring.left).toBeGreaterThanOrEqual(0);
+      expect(ring.right).toBeLessThanOrEqual(width);
+      // The ring goes round the word, not through it
+      expect(ring.inside).toBe(true);
+      // Folded, the link is still a touch target (44px; half a pixel for the rounding of the line box)
+      if (ring.folded) expect(ring.height).toBeGreaterThan(43.5);
     });
   }
 
@@ -121,7 +154,53 @@ test.describe('the Korean page', () => {
     await expect(current).toHaveText('Works (ja)');
   });
 
-  for (const width of [320, 390, 560, 768, 1280]) {
+  // "(ja)" is a mark for the eye, like the codes of the language switch. Read aloud it is two letters or
+  // a syllable: the link's name says it in words, in the language of the page.
+  test('a "(ja)" mark is words for a screen reader', async ({ page }) => {
+    const names = (within) => page.locator(`${within} a`).evaluateAll((els) => els.map((a) => a.getAttribute('aria-label')));
+    const link = (name) => page.getByRole('link', { name, exact: true });
+    const bare = page.getByRole('link', { name: /\(ja\)/ });
+
+    await page.goto(KO_WORK);
+    const ko = ['Works (일본어)', 'Research (일본어)', 'Log (일본어)', 'About (일본어)'];
+    expect(await names('.site-header nav')).toEqual(ko);
+    expect(await names('.foot-nav')).toEqual(ko);
+    // Header, breadcrumb, footer
+    await expect(link('Works (일본어)')).toHaveCount(3);
+    await expect(page.locator('.breadcrumb').getByRole('link', { name: 'Works (일본어)', exact: true })).toHaveText('Works (ja)');
+    await expect(link('RSS (일본어)')).toHaveText('RSS (ja)');
+    await expect(bare).toHaveCount(0);
+    // Seen, the marks are as they were
+    await expect(page.locator('a').filter({ hasText: '(ja)' })).toHaveCount(10);
+
+    for (const path of ['/en/', '/en/works/hevort-lite/']) {
+      await page.goto(path);
+      await expect(link('Log (in Japanese)'), path).toHaveCount(2);
+      await expect(link('RSS (in Japanese)'), path).toHaveText('RSS (ja)');
+      await expect(bare, path).toHaveCount(0);
+      await expect(page.locator('a').filter({ hasText: '(ja)' }), path).toHaveCount(3);
+      // A link that stays in English is named by its text alone
+      expect((await names('.site-header nav')).filter(Boolean), path).toEqual(['Log (in Japanese)']);
+    }
+
+    // Japanese pages mark nothing and name nothing
+    await page.goto('/works/hevort-lite/');
+    expect((await names(':is(.site-header nav, .foot-nav, .foot-links, .breadcrumb)')).filter(Boolean)).toEqual([]);
+    await expect(page.locator('a').filter({ hasText: '(ja)' })).toHaveCount(0);
+  });
+
+  test('a marked link with a name of its own carries the update note in that name', async ({ page }) => {
+    // No such link is in updates.json today (it lists Works and Log entries): give the Works list a date
+    await page.route('**/updates.json', (route) => route.fulfill({ json: { '/works/': '2026-01-01T00:00:00.000Z' } }));
+    await seedLastVisit(page);
+    await page.goto(KO_WORK);
+    const marked = page.locator('.site-header nav a[data-updated="true"]');
+    await expect(marked).toHaveCount(1, { timeout: 10_000 });
+    await expect(marked).toHaveAttribute('aria-label', 'Works (일본어) (지난 방문 이후 업데이트됨)');
+    await expect(page.getByRole('link', { name: 'Works (일본어) (지난 방문 이후 업데이트됨)', exact: true })).toHaveCount(3);
+  });
+
+  for (const width of [320, 360, 390, 560, 768, 1280]) {
     test(`its longer bar fits at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(KO_WORK);
@@ -130,12 +209,21 @@ test.describe('the Korean page', () => {
         overflow: document.documentElement.scrollWidth - innerWidth,
         rows: new Set([...document.querySelectorAll('.site-header nav a')].map((a) => Math.round(a.getBoundingClientRect().top))).size,
         heights: [...document.querySelectorAll('.site-header nav a')].map((a) => Math.round(a.getBoundingClientRect().height)),
+        // How many lines each label is set in
+        lines: [...document.querySelectorAll('.site-header nav a')].map((a) => {
+          const range = document.createRange();
+          range.selectNodeContents(a);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        }),
         brand: document.querySelector('.site-header .brand').getBoundingClientRect().width,
         right: Math.max(...[...document.querySelectorAll('.site-header a')].map((a) => a.getBoundingClientRect().right)),
       }));
       expect(m.overflow).toBe(0);
-      // One row of items, none of them wrapped inside, the wordmark not squeezed
-      expect(m.rows).toBe(1);
+      // No label is broken inside ("Works (ja)" stays one piece), the wordmark is not squeezed
+      expect(m.lines).toEqual([1, 1, 1, 1]);
+      // One row of items. At 320px that holds with a few pixels to spare with this machine's fonts, and
+      // the bar is built to fold into a second row where a font runs wider: asserted from 360px up.
+      if (width >= 360) expect(m.rows).toBe(1);
       expect(new Set(m.heights).size).toBe(1);
       expect(m.heights[0]).toBeLessThanOrEqual(52);
       expect(m.brand).toBeGreaterThan(80);
@@ -183,6 +271,27 @@ test.describe('theme', () => {
       bars: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content),
     }));
   const choose = (page, choice) => page.locator(`[data-theme-switch] [data-choice="${choice}"]`).click();
+
+  test('the browser bars are the colour of the page, in both themes', async ({ page }) => {
+    const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+    await page.goto('/about/');
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => localStorage.setItem('theme', t), theme);
+      await page.reload();
+      const { bars } = await state(page);
+      expect(bars).toEqual([PAPER[theme], PAPER[theme]]);
+      // The page's ground is --paper of the theme (global.css): the bar continues it
+      await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(rgb(bars[0]));
+      // Each meta keeps the paper of its own theme for the scripts, whatever its content is now
+      expect(await page.locator('meta[name="theme-color"]').evaluateAll((ms) => ms.map((m) => m.dataset.paper))).toEqual([PAPER.light, PAPER.dark]);
+    }
+  });
+
+  test('with scripts running the switch is offered', async ({ page }) => {
+    await page.goto('/about/');
+    await expect(page.locator('[data-theme-switch]')).toBeVisible();
+    await expect(page.locator('[data-theme-switch] button')).toHaveText(['AUTO', 'PAPER', 'BLUEPRINT']);
+  });
 
   test('a choice reaches a page restored by Back', async ({ baseURL }) => {
     // Playwright switches the back/forward cache off; this test needs it. Where the browser still has
@@ -238,22 +347,28 @@ test.describe('theme', () => {
 test.describe('update marks', () => {
   test('first visit: no mark, no legend', async ({ page }) => {
     await page.goto('/works/');
-    // The marks are set from an idle callback (2s at the latest)
-    await page.waitForTimeout(2500);
+    // The marks are set from an idle callback. The script first notes this session's baseline (empty on
+    // a first visit) and, finding none, stops there: once the note exists, no mark will come.
+    await page.waitForFunction(() => sessionStorage.getItem('yx:prevVisit') !== null);
+    expect(await page.evaluate(() => sessionStorage.getItem('yx:prevVisit'))).toBe('');
     await expect(page.locator('a[data-updated="true"]')).toHaveCount(0);
     await expect(page.locator('[data-updated-legend]')).toBeHidden();
   });
 
-  for (const [path, note, legend] of [
-    ['/works/', '（前回の訪問のあとに更新）', '前回の訪問のあとに更新'],
-    ['/en/works/', '(updated since your last visit)', 'Updated since your last visit'],
+  for (const [path, lang, note, legend] of [
+    ['/works/', 'ja', '（前回の訪問のあとに更新）', '前回の訪問のあとに更新'],
+    ['/en/works/', 'en', '(updated since your last visit)', 'Updated since your last visit'],
   ]) {
     test(`${path}: a marked link says why, and the footer explains the dot`, async ({ page }) => {
       await seedLastVisit(page);
       await page.goto(path);
       const marked = page.locator('main a[data-updated="true"]');
       await expect(marked.first()).toBeVisible({ timeout: 10_000 });
-      for (const a of await marked.all()) await expect(a.locator('[data-updated-note]')).toHaveText(note);
+      for (const a of await marked.all()) {
+        await expect(a.locator('[data-updated-note]')).toHaveText(note);
+        // The note is in the page's language whatever the link's own: it says so itself
+        await expect(a.locator('[data-updated-note]')).toHaveAttribute('lang', lang);
+      }
       // Hidden from sight, present for a screen reader
       expect(await marked.first().locator('[data-updated-note]').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
       const key = page.locator('[data-updated-legend]');
@@ -278,6 +393,83 @@ test.describe('update marks', () => {
     // The page is in updates.json, and its skip link points at the page itself
     await expect(page.locator('a.skip')).not.toHaveAttribute('data-updated', 'true');
   });
+
+  // The language links of a page with other versions lead to the page itself in another language. That
+  // version being newer than the last visit is no news about the page the visitor is reading.
+  const versionLinks = '.site-header a.lang, .foot-controls .seg a';
+
+  for (const path of ['/works/bltouch-troubleshooting/', '/en/works/bltouch-troubleshooting/']) {
+    test(`${path}: the other versions of the page are not marked`, async ({ page }) => {
+      await seedLastVisit(page);
+      await page.goto(path);
+      // Every mark is set in one pass: once a card in main has its mark, the pass is over
+      await expect(page.locator('main a[data-updated="true"]').first()).toBeVisible({ timeout: 10_000 });
+      const links = page.locator(versionLinks);
+      await expect(links).toHaveCount(4);
+      for (const a of await links.all()) {
+        await expect(a).toHaveAttribute('rel', 'alternate');
+        await expect(a).not.toHaveAttribute('data-updated', 'true');
+        await expect(a.locator('[data-updated-note]')).toHaveCount(0);
+      }
+      // No note anywhere sits in a language other than its own
+      const strays = await page.locator('[data-updated-note]').evaluateAll((els) => els.filter((el) => el.lang !== document.documentElement.lang).length);
+      expect(strays).toBe(0);
+    });
+  }
+
+  test('the Korean page: nothing but its other versions is newer, so no mark and no legend', async ({ page }) => {
+    await seedLastVisit(page);
+    // The marks are set once the page has read updates.json. Wait for that answer, then let the page
+    // read the file once more: by the time the second reading is done, the first has been handled.
+    const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/updates.json');
+    await page.goto(KO_WORK);
+    await (await answered).finished();
+    const updates = await page.evaluate(() => fetch('/updates.json').then((r) => r.json()));
+    // The case this test is about: both other versions are in the file
+    expect(Object.keys(updates)).toEqual(expect.arrayContaining(['/works/bltouch-troubleshooting/', '/en/works/bltouch-troubleshooting/']));
+    await expect(page.locator(versionLinks)).toHaveCount(4);
+    await expect(page.locator('a[data-updated="true"]')).toHaveCount(0);
+    await expect(page.locator('[data-updated-note]')).toHaveCount(0);
+    await expect(page.locator('[data-updated-legend]')).toBeHidden();
+  });
+
+  test('a language link that is not a version of the page is a place to go, and carries no rel', async ({ page }) => {
+    await page.goto('/log/');
+    for (const a of await page.locator(versionLinks).all()) await expect(a).not.toHaveAttribute('rel', /alternate/);
+  });
+});
+
+test.describe('focus ring of a switch', () => {
+  // The labels of a switch touch, and the chosen one is filled with ink. A label later in the row is
+  // painted over the one before it, so the ring of a focused label used to lose the side under a chosen
+  // neighbour: the strip just inside that neighbour looked the same with and without the focus.
+  for (const [name, path, focused, chosen] of [
+    ['theme: AUTO beside the chosen PAPER', '/about/', '[data-theme-switch] [data-choice="auto"]', '[data-theme-switch] [data-choice="light"]'],
+    ['language: JA beside the current EN', '/en/about/', '.foot-controls .seg a[hreflang="ja"]', '.foot-controls .seg .seg__on'],
+  ]) {
+    test(name, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+      await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const el = page.locator(focused);
+      await el.scrollIntoViewIfNeeded();
+      // The chosen label follows the focused one in the row and is filled
+      expect(await el.evaluate((a, sel) => a.nextElementSibling === document.querySelector(sel), chosen)).toBe(true);
+      await expect.poll(() => page.locator(chosen).evaluate((c) => getComputedStyle(c).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+      const box = await el.boundingBox();
+      // Where the ring's right side is drawn (2px wide, 2px off the label): inside the neighbour, clear of its text
+      const clip = { x: box.x + box.width + 1, y: box.y + 8, width: 4, height: box.height - 16 };
+      await page.evaluate(() => document.activeElement?.blur());
+      const plain = await page.screenshot({ clip });
+      // A key press first, so the focus counts as keyboard focus
+      await page.keyboard.press('Shift');
+      await el.focus();
+      expect(await el.evaluate((a) => a.matches(':focus-visible'))).toBe(true);
+      const ringed = await page.screenshot({ clip });
+      expect(plain.equals(ringed), 'the ring must show over the chosen neighbour').toBe(false);
+    });
+  }
 });
 
 test.describe('forced colours', () => {
@@ -302,6 +494,40 @@ test.describe('forced colours', () => {
       for (const fill of off) expect(fill).not.toBe(on[0]);
     }
   });
+
+  // A painted background is dropped in forced colours: the dot would be the page colour on the page, and
+  // the footer legend would explain a mark nobody can see. (Playwright switches the media query only and
+  // does not repaint, so this reads the colour the rule asks for; the repaint was checked by hand with
+  // Chromium's --force-high-contrast.)
+  for (const [path, kind] of [
+    ['/works/', 'a card, where the dot follows the title'],
+    ['/log/', 'a plain link'],
+  ]) {
+    test(`the update dot takes the text colour: ${kind}`, async ({ page }) => {
+      await seedLastVisit(page);
+      await page.emulateMedia({ forcedColors: 'active' });
+      await page.goto(path);
+      await expect(page.locator('main a[data-updated="true"]').first()).toBeVisible({ timeout: 10_000 });
+      const c = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('span'));
+        probe.style.cssText = 'color: CanvasText; background-color: Canvas';
+        const { color: text, backgroundColor: ground } = getComputedStyle(probe);
+        probe.remove();
+        const a = document.querySelector('main a[data-updated="true"]');
+        return {
+          text,
+          ground,
+          badge: !!a.querySelector('[data-badge]'),
+          link: getComputedStyle(a.querySelector('[data-badge]') ?? a, '::after').backgroundColor,
+          legend: getComputedStyle(document.querySelector('[data-updated-legend] .updated-dot')).backgroundColor,
+        };
+      });
+      expect(c.badge).toBe(path === '/works/');
+      expect(c.text).not.toBe(c.ground);
+      expect(c.link).toBe(c.text);
+      expect(c.legend).toBe(c.text);
+    });
+  }
 });
 
 test.describe('small screens', () => {
@@ -325,9 +551,21 @@ test.describe('small screens', () => {
     const nav = () =>
       page.evaluate(() => {
         const links = [...document.querySelectorAll('.site-header nav a')].map((a) => a.getBoundingClientRect());
-        return { height: document.querySelector('.site-header nav').getBoundingClientRect().height, rows: new Set(links.map((r) => Math.round(r.top))).size, right: Math.max(...links.map((r) => r.right)) };
+        const header = document.querySelector('.site-header');
+        return {
+          height: document.querySelector('.site-header nav').getBoundingClientRect().height,
+          rows: new Set(links.map((r) => Math.round(r.top))).size,
+          right: Math.max(...links.map((r) => r.right)),
+          // Where the bar's content ends: its right edge less its padding
+          edge: header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight),
+        };
       });
-    expect(await nav()).toEqual({ height: 44, rows: 1, right: 374 });
+    await page.evaluate(() => document.fonts.ready);
+    const atDefault = await nav();
+    expect(atDefault.rows).toBe(1);
+    expect(atDefault.height).toBeGreaterThanOrEqual(44);
+    // The last item ends at the content edge (half a pixel for the rounding of the spread)
+    expect(atDefault.right).toBeLessThanOrEqual(atDefault.edge + 0.5);
     // The browser's text size at 200%: the root font size doubles
     await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
     await expect.poll(async () => (await nav()).rows).toBeGreaterThan(1);
@@ -341,22 +579,59 @@ test.describe('small screens', () => {
     // How far the widest switch reaches past the footer's column, and how many rows its labels take
     const switches = () =>
       page.evaluate(() => {
-        const column = document.querySelector('.site-footer').getBoundingClientRect().right;
+        const column = Math.min(document.querySelector('.site-footer').getBoundingClientRect().right, document.querySelector('.foot-controls').getBoundingClientRect().right);
         const segs = [...document.querySelectorAll('.foot-controls .seg')];
         const rows = (seg) => new Set([...seg.children].map((el) => Math.round(el.getBoundingClientRect().top))).size;
         return { past: Math.max(...segs.map((seg) => seg.getBoundingClientRect().right)) - column, rows: segs.map(rows) };
       });
+    const rootSize = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    await page.evaluate(() => document.fonts.ready);
     const atDefault = await switches();
     expect(atDefault.rows).toEqual([1, 1]);
     expect(atDefault.past).toBeLessThanOrEqual(0);
-    // 200% is what WCAG 1.4.4 asks for; 250% stands in for a machine whose fonts run wider than this one's
-    for (const size of ['200%', '250%']) {
-      await page.evaluate((s) => (document.documentElement.style.fontSize = s), size);
-      const { past, rows } = await switches();
-      expect(past, `switches at ${size}`).toBeLessThanOrEqual(0);
-      expect(rows[1], `theme switch rows at ${size}`).toBeGreaterThan(1);
+    // 200% is what WCAG 1.4.4 asks for; 250% stands in for a machine whose fonts run wider than this one's.
+    // Whether the labels still fit one row there depends on the fonts: what must hold is that no switch
+    // reaches past the footer's column.
+    const base = await rootSize();
+    for (const size of [200, 250]) {
+      await page.evaluate((s) => (document.documentElement.style.fontSize = `${s}%`), size);
+      await expect.poll(rootSize).toBe((base * size) / 100);
+      expect((await switches()).past, `switches at ${size}%`).toBeLessThanOrEqual(0);
     }
+    // The wrap itself, whatever the fonts: back at the default size, the row is made narrower than the
+    // theme switch is wide. Its labels must take a second row inside the frame.
+    await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await expect.poll(rootSize).toBe(base);
+    await page.evaluate(() => {
+      const row = document.querySelector('.foot-controls');
+      row.style.width = `${row.querySelector('[data-theme-switch]').getBoundingClientRect().width - 8}px`;
+    });
+    await expect.poll(async () => (await switches()).rows[1]).toBeGreaterThan(1);
+    expect((await switches()).past).toBeLessThanOrEqual(0);
   });
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  // The theme switch works by script alone: without one it was three buttons that did nothing, with AUTO
+  // shown as pressed whatever the system said. The language switch is links and stays.
+  for (const [path, width] of [['/about/', 1280], ['/about/', 390], ['/en/', 320], [KO_WORK, 390], ['/no-such-page/', 390]]) {
+    test(`the theme switch is not offered: ${path} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      await expect(page.locator('[data-theme-switch]')).toHaveCount(1);
+      await expect(page.locator('[data-theme-switch]')).toBeHidden();
+      for (const b of await page.locator('[data-theme-switch] button').all()) await expect(b).toBeHidden();
+      const langs = page.locator('.foot-controls .seg').first();
+      await expect(langs).toBeVisible();
+      await expect(langs.locator('a').first()).toBeVisible();
+      // What is left of the row still sits inside the footer
+      const [seg, foot] = [await langs.boundingBox(), await page.locator('.site-footer').boundingBox()];
+      expect(seg.x).toBeGreaterThanOrEqual(foot.x);
+      expect(seg.x + seg.width).toBeLessThanOrEqual(foot.x + foot.width);
+    });
+  }
 });
 
 test.describe('page switch', () => {

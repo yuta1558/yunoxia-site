@@ -19,7 +19,6 @@ export const ui = {
     updated: '更新',
     updatedSince: '前回の訪問のあとに更新',
     updatedNote: '（前回の訪問のあとに更新）',
-    rss: 'RSS',
     ogLocale: 'ja_JP',
   },
   en: {
@@ -35,7 +34,6 @@ export const ui = {
     updated: 'updated',
     updatedSince: 'Updated since your last visit',
     updatedNote: '(updated since your last visit)',
-    rss: 'RSS (ja)',
     ogLocale: 'en_GB',
   },
   ko: {
@@ -51,10 +49,18 @@ export const ui = {
     updated: '업데이트',
     updatedSince: '지난 방문 이후 업데이트됨',
     updatedNote: '(지난 방문 이후 업데이트됨)',
-    rss: 'RSS (ja)',
     ogLocale: 'ko_KR',
   },
 } as const;
+
+/**
+ * A link that leaves the page's language for a Japanese page shows "(ja)" after its label, a mark for the
+ * eye like the codes of the language switch. Read aloud, "ja" is two letters or a syllable: `name` is the
+ * same label with the mark in words, in the page's language, and goes into aria-label (the wordmark link
+ * of the Korean pages says "(일본어)" the same way). The text of the link stays the visible label.
+ */
+const inJapanese = { en: 'in Japanese', ko: '일본어' } as const;
+export const jaMarked = (lang: Exclude<Lang, 'ja'>, label: string) => ({ label: `${label} (ja)`, name: `${label} (${inJapanese[lang]})` });
 
 /** Read by screen readers after a language code in a switch, in the language it leads to */
 export const versionLabel: Record<Lang, string> = {
