@@ -27,6 +27,8 @@ const sheet = `Sheet ${sheetOf('/')}`;
 
 // Every number here comes from the Research page, with its unit and its condition; nothing is decorative.
 // tests/e2e/top.spec.mjs checks each reading against the Research page of the same language.
+// The readings stand above the line that says what a 「方言」 (dialect) is, so they call the four publishers
+// what the first reading calls them: 「系統」 / "sources", as Research counts them.
 const t = {
   ja: {
     h1: ['分解して、', '理解して、', '作り替える。'],
@@ -46,7 +48,7 @@ const t = {
     specs: [
       { v: '7,000', u: '+', l: 'Profiles', t: '分析した公開プロファイル。公開元は 4 系統、2026 年 7 月時点。' },
       { v: '2.5', u: '×', l: 'Spread', t: '同じフィラメントの公式設定で、最大体積流量が 4 系統のあいだでずれる最大の幅。' },
-      { v: '220', u: '°C', l: 'Nozzle', t: '温度は方言をまたいで一致する。Prusa 34 件中 20 件、Bambu 21 件中 20 件。' },
+      { v: '220', u: '°C', l: 'Nozzle', t: '温度は系統をまたいで一致する。Prusa 34 件中 20 件、Bambu 21 件中 20 件。' },
       { v: '84.9 → 57.7', u: '分', l: 'Print time', t: '既存プロファイルと、変換したプロファイルの造形時間。差の 8 割超は冷却の閾値から。' },
     ],
     logTitle: '記録。',
@@ -72,7 +74,7 @@ const t = {
     specs: [
       { v: '7,000', u: '+', l: 'Profiles', t: 'Public profiles analysed, from four sources, as of July 2026.' },
       { v: '2.5', u: '×', l: 'Spread', t: 'Largest gap in the official max volumetric flow for the same filament across the four sources.' },
-      { v: '220', u: '°C', l: 'Nozzle', t: 'Temperature agrees across dialects: 20 of 34 Prusa profiles, 20 of 21 Bambu.' },
+      { v: '220', u: '°C', l: 'Nozzle', t: 'Temperature agrees across sources: 20 of 34 Prusa profiles, 20 of 21 Bambu.' },
       { v: '84.9 → 57.7', u: 'min', l: 'Print time', t: 'Existing profile to converted profile. Over 80% of the gap comes from the cooling threshold.' },
     ],
     logTitle: 'Log.',

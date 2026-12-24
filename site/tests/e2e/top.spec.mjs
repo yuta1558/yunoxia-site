@@ -179,6 +179,19 @@ for (const { lang, path, research, about, official } of TOPS) {
       }
     });
 
+    test('a term of the band is known when the reader meets it', async ({ page }) => {
+      await page.goto(path);
+      // 「方言」 / "dialect" is the research's own word: the first time the band uses it, it says whose
+      // (the readings come before the line that does, so they name the four publishers as the band already has)
+      const band = await page.locator('.dark').evaluate((el) => el.textContent.replace(/\s+/g, ' '));
+      const first = band.search(/方言|dialect/i);
+      expect(first).toBeGreaterThan(0);
+      expect(band.slice(0, first)).toMatch(/(?:スライサーの|slicer )$/);
+      const nozzle = page.locator('.dark .specs .desc').nth(2);
+      await expect(nozzle).toContainText(lang === 'ja' ? '系統をまたいで' : 'across sources');
+      await expect(page.locator('.dark .specs .desc').first()).toContainText(lang === 'ja' ? '4 系統' : 'four sources');
+    });
+
     test('every number in the band is on the Research page of the same language, with its unit and what it counts', async ({ page, request }) => {
       await page.goto(path);
       const squash = (text) => text.replace(/\s+/g, ' ').trim();
