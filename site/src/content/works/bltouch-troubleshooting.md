@@ -1,6 +1,6 @@
 ---
 title: BLTouch トラブルシューティング（多言語）
-phrases: ['BLTouch トラブル', 'シューティング', '（多言語）']
+phrases: ['BLTouch', ['トラブル', 'シューティング'], '（多言語）']
 summary: Klipper 環境で BLTouch が展開しない原因を整理し、日本語に訳した解説。韓国語版を作成中。
 status: 進行中
 updated: 2026-09-01

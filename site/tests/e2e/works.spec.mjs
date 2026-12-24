@@ -20,6 +20,17 @@ const rows = (page, selector) =>
 
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
+/** True when the phrases of the group in `scope` (a title with a nested list in `phrases`) share one line */
+const groupWhole = (scope) =>
+  scope.locator('> span > span').evaluateAll((phrases) => {
+    if (phrases.length < 2) return false;
+    const tops = phrases.map((p) => p.getBoundingClientRect().top);
+    return Math.max(...tops) - Math.min(...tops) < parseFloat(getComputedStyle(phrases[0]).lineHeight) / 2;
+  });
+
+/** Lines of a block of text: its height over its line height */
+const lineCount = (locator) => locator.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+
 test('the long BLTouch title fits a phone: no sideways scroll in any language', async ({ page }) => {
   for (const width of [320, 360]) {
     await page.setViewportSize({ width, height: 700 });
@@ -40,7 +51,9 @@ test('a long title wraps only between its phrases; <title> and the breadcrumb ke
   const h1 = page.locator('h1.phrases');
   // Same text as before, full stop in the last phrase
   await expect(h1).toHaveText('BLTouch トラブルシューティング（多言語）。');
-  expect(await h1.locator('> span').allTextContents()).toEqual(['BLTouch トラブル', 'シューティング', '（多言語）。']);
+  expect(await h1.locator('> span').allTextContents()).toEqual(['BLTouch', 'トラブルシューティング', '（多言語）。']);
+  // The long word is a group of two phrases: its one inner seam is the only place it may break
+  expect(await h1.locator('> span > span').allTextContents()).toEqual(['トラブル', 'シューティング']);
   await expect(page).toHaveTitle(/^BLTouch トラブルシューティング（多言語）( |$)/);
   await expect(page.locator('.breadcrumb [aria-current="page"]')).toHaveText('BLTouch トラブルシューティング（多言語）');
 
@@ -50,8 +63,8 @@ test('a long title wraps only between its phrases; <title> and the breadcrumb ke
     await page.goto('/ko/works/bltouch-troubleshooting/');
     await page.evaluate(() => document.fonts.ready);
     const phrase = page.locator('h1.phrases > span', { hasText: '문제 해결' });
-    expect(await phrase.evaluate((el) => el.getClientRects().length), `one line at ${width}px`).toBe(1);
-    expect(await phrase.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThan(1.5);
+    // Counted from its height: an inline-block has one client rect however many lines it holds
+    expect(await lineCount(phrase), `one line at ${width}px`).toBe(1);
   }
 
   // The card name uses the same phrases, without the full stop
@@ -59,6 +72,70 @@ test('a long title wraps only between its phrases; <title> and the breadcrumb ke
   const name = page.locator('a.card[href="/works/bltouch-troubleshooting/"] .title');
   await expect(name).toHaveText('BLTouch トラブルシューティング（多言語）');
   await expect(name.locator('> span')).toHaveCount(3);
+});
+
+test('the Japanese BLTouch title keeps its long word whole where the hero has room, and fits a phone', async ({ page }) => {
+  const path = '/works/bltouch-troubleshooting/';
+  const boxes = async () => {
+    const [h1, art, copy, panel] = await Promise.all(['h1', '.work-hero__art', '.work-hero__copy', '.work-hero'].map((s) => page.locator(s).boundingBox()));
+    return { h1, art, copy, panel, right: (b) => b.x + b.width };
+  };
+  // One column or two: トラブルシューティング is on one line, and nothing leaves the panel
+  for (const width of [600, 768, 900, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await groupWhole(page.locator('h1.phrases')), `the word is whole at ${width}px`).toBe(true);
+    expect(await sideways(page), `at ${width}px`).toBeLessThanOrEqual(0);
+    const { h1, copy, panel, right } = await boxes();
+    expect(right(h1), `h1 inside the panel at ${width}px`).toBeLessThanOrEqual(right(panel));
+    expect(right(copy), `copy inside the panel at ${width}px`).toBeLessThanOrEqual(right(panel) + 0.5);
+  }
+  // On a wide screen the drawing still stands beside the title
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    const { art, copy, right } = await boxes();
+    expect(copy.x, `two columns at ${width}px`).toBeGreaterThanOrEqual(right(art) - 1);
+    expect(Math.abs(copy.y + copy.height / 2 - (art.y + art.height / 2)), `on one row at ${width}px`).toBeLessThan(art.height / 2);
+  }
+  // A phone has no room for the word: it breaks once, and the title keeps to three lines
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await lineCount(page.locator('h1.phrases')), `lines at ${width}px`).toBeLessThanOrEqual(3);
+    expect(await sideways(page), `at ${width}px`).toBeLessThanOrEqual(0);
+  }
+});
+
+test('a Work page whose title has no group keeps the hero in two equal columns', async ({ page }) => {
+  for (const path of ['/works/hevort-lite/', '/works/yunoxia-renewal/', '/en/works/bltouch-troubleshooting/', '/ko/works/bltouch-troubleshooting/']) {
+    for (const width of [1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const [art, copy] = await Promise.all([page.locator('.work-hero__art').boundingBox(), page.locator('.work-hero__copy').boundingBox()]);
+      expect(copy.x, `${path} at ${width}px: side by side`).toBeGreaterThanOrEqual(art.x + art.width - 1);
+      expect(Math.abs(art.width - copy.width), `${path} at ${width}px: equal widths`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test('the BLTouch card name keeps to three lines, with its long word whole where the card has room', async ({ page }) => {
+  const name = page.locator('a.card[href="/works/bltouch-troubleshooting/"] .title');
+  for (const path of ['/', '/works/', '/works/hevort-lite/']) {
+    for (const width of [320, 390, 600, 768, 900, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      expect(await lineCount(name), `${path} at ${width}px`).toBeLessThanOrEqual(3);
+      expect(await sideways(page), `${path} at ${width}px`).toBeLessThanOrEqual(0);
+      // One column of cards on a phone: a line holds the word, so it is not split
+      if (width === 390) expect(await groupWhole(name), `${path} at 390px: the word is whole`).toBe(true);
+    }
+  }
 });
 
 test('a long card name wraps inside the card: the "+" keeps its place', async ({ page }) => {

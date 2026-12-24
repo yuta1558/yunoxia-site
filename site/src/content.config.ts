@@ -1,16 +1,19 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
-import { joinPhrases } from './lib/work-title.mjs';
+import { phrasesProblem } from './lib/work-title.mjs';
 
 // Optional `phrases`: the title in parts, for a long title that may wrap only between them (the h1
-// and the card name). The parts must spell the title, so the two cannot drift apart.
-const phrases = z.array(z.string().min(1)).min(2).optional();
-const phrasesSpellTitle = (lang: 'ja' | 'en' | 'ko') =>
-  [
-    (data: { title: string; phrases?: string[] }) => !data.phrases || joinPhrases(data.phrases, lang) === data.title,
-    { message: 'phrases must spell the title (flush in Japanese, a space between them otherwise)', path: ['phrases'] },
-  ] as const;
+// and the card name). A part may be a list of its own, one level deep: a group, which stays whole
+// where it fits and breaks between its phrases where it does not (a long compound word).
+// The parts must spell the title, so the two cannot drift apart: they are read off the title in
+// order, and the title decides where a space stands between two of them.
+const phrase = z.string().min(1);
+const phrases = z.array(z.union([phrase, z.array(phrase).min(2)])).min(2).optional();
+const phrasesSpellTitle = (data: { title: string; phrases?: (string | string[])[] }, ctx: z.RefinementCtx) => {
+  const problem = data.phrases && phrasesProblem(data.title, data.phrases);
+  if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['phrases'] });
+};
 
 const works = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/works' }),
@@ -28,7 +31,7 @@ const works = defineCollection({
     coverAlt: z.string().optional(),
     // Numbers for the SpecList: label, value as written, unit, one line. Only real, checked values.
     specs: z.array(z.object({ l: z.string(), v: z.string(), u: z.string().optional(), t: z.string().optional() })).optional(),
-  }).refine(...phrasesSpellTitle('ja')),
+  }).superRefine(phrasesSpellTitle),
 });
 
 // English versions of Works. File names (ids) match the Japanese entries one to one.
@@ -47,7 +50,7 @@ const worksEn = defineCollection({
     coverAlt: z.string().optional(),
     // Numbers for the SpecList: label, value as written, unit, one line. Only real, checked values.
     specs: z.array(z.object({ l: z.string(), v: z.string(), u: z.string().optional(), t: z.string().optional() })).optional(),
-  }).refine(...phrasesSpellTitle('en')),
+  }).superRefine(phrasesSpellTitle),
 });
 
 // Korean versions of Works (only some have one). File names (ids) match the Japanese entries.
@@ -64,7 +67,7 @@ const worksKo = defineCollection({
     cover: z.string().optional(),
     coverAlt: z.string().optional(),
     specs: z.array(z.object({ l: z.string(), v: z.string(), u: z.string().optional(), t: z.string().optional() })).optional(),
-  }).refine(...phrasesSpellTitle('ko')),
+  }).superRefine(phrasesSpellTitle),
 });
 
 const log = defineCollection({

@@ -2,36 +2,42 @@
 // Phrase spans for .phrases (each an inline-block, so a line breaks only between phrases).
 // A part may itself be a list of smaller phrases: the line breaks between the outer phrases first,
 // and inside one only when it does not fit the line on its own (a long phrase on a narrow phone).
-// English and Korean need a real space between the spans; Japanese sets them flush, except where
-// a digit or Latin letter meets Japanese text (lib/phrases.mjs).
+// Such a group is found in CSS as `span:has(> span)`: a Work's name decides per width whether its
+// group is one piece or flows with the other phrases (WorkPage.astro, WorkCards.astro).
+// What stands between two spans comes from lib/phrases.mjs: with a `title` (a Work's name) the
+// white space the title has there, and the parts must spell it; without one a rule decides
+// (a space in English and Korean; flush in Japanese, except where a digit or Latin letter meets
+// Japanese text or another digit or Latin letter).
 import type { Lang } from '../i18n/ui';
-import { seamSpace } from '../lib/phrases.mjs';
+import { setPhrases } from '../lib/phrases.mjs';
 
 type Part = string | readonly string[];
 
 interface Props {
   parts: readonly Part[];
   lang: Lang;
+  /** The text the parts spell, when there is one: the seams are read off it */
+  title?: string;
 }
 
-const { parts, lang } = Astro.props;
-const clean = parts.map((p) => (typeof p === 'string' ? p.trim() : p.map((s) => s.trim())));
+const { parts, lang, title } = Astro.props;
+const set = setPhrases(parts, lang, title);
 ---
 
-{clean.map((p, i) => (
+{set.map((p) => (
   <>
-    {i > 0 && seamSpace(clean[i - 1], p, lang) && ' '}
-    {typeof p === 'string' ? (
-      <span>{p}</span>
-    ) : (
+    {p.before}
+    {p.parts ? (
       <span>
-        {p.map((s, j) => (
+        {p.parts.map((s) => (
           <>
-            {j > 0 && seamSpace(p[j - 1], s, lang) && ' '}
-            <span class="phrase">{s}</span>
+            {s.before}
+            <span class="phrase">{s.text}</span>
           </>
         ))}
       </span>
+    ) : (
+      <span>{p.text}</span>
     )}
   </>
 ))}
