@@ -58,6 +58,88 @@ test('/research/: weight 700 is for the top h1 only, so Research downloads none'
   expect((await fontsOf(page, '/research/')).filter((u) => /-700-/.test(u))).toEqual([]);
 });
 
+// The faces that hold Geist's place (global.css, top): Arial where there is one, Roboto on an Android phone
+test("the faces that stand in for Geist are local, in the stacks, and have Geist's line box and width", async ({ page }) => {
+  // The English pages' own text, by the weight it is set in (light headlines, regular text)
+  const text = { 300: '', 400: '' };
+  for (const path of ['/en/', '/en/works/', '/en/research/', '/en/about/']) {
+    await page.goto(path);
+    const found = await page.evaluate(() => {
+      const out = { 300: '', 400: '' };
+      const nodes = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
+      for (let n = nodes.nextNode(); n; n = nodes.nextNode()) {
+        const style = getComputedStyle(n.parentElement);
+        if (style.fontWeight in out && /^.?Geist Variable/.test(style.fontFamily)) out[style.fontWeight] += n.data.replace(/[^\x20-\x7e]+/g, ' ') + ' ';
+      }
+      return out;
+    });
+    for (const weight in text) text[weight] += found[weight].replace(/\s+/g, ' ');
+  }
+  await page.evaluate(() => Promise.all([300, 400].map((weight) => document.fonts.load(`${weight} 1000px 'Geist Variable'`))));
+  const { faces, stacks, geist } = await page.evaluate((text) => {
+    const value = (rule, name) => rule.style.getPropertyValue(name);
+    const span = document.createElement('span');
+    span.style.cssText = 'position:absolute;white-space:nowrap;font-size:100px;letter-spacing:0;text-rendering:geometricPrecision';
+    document.body.append(span);
+    const width = (family, weight) => ((span.style.fontFamily = family), (span.style.fontWeight = weight), span.getBoundingClientRect().width);
+    const faces = [...document.styleSheets]
+      .flatMap((s) => [...s.cssRules])
+      .filter((r) => r instanceof CSSFontFaceRule && /Geist Fallback/.test(value(r, 'font-family')))
+      .map((r) => {
+        const family = value(r, 'font-family').replace(/["']/g, '');
+        const weight = value(r, 'font-weight') || '400';
+        // Set in the stand-in and in Geist; null where this machine has none of the stand-in's fonts
+        span.textContent = text[weight];
+        const own = width(`'${family}', monospace`, weight);
+        return {
+          family,
+          weight,
+          src: value(r, 'src').replace(/["']/g, ''),
+          size: parseFloat(value(r, 'size-adjust')) / 100,
+          ascent: parseFloat(value(r, 'ascent-override')) / 100,
+          descent: parseFloat(value(r, 'descent-override')) / 100,
+          gap: value(r, 'line-gap-override'),
+          width: own === width('monospace', weight) ? null : own / width("'Geist Variable', monospace", weight),
+        };
+      });
+    span.remove();
+    const root = getComputedStyle(document.documentElement);
+    const stack = (name) => root.getPropertyValue(name).replace(/["']/g, '').split(',').map((s) => s.trim());
+    // Geist's own line box, read from the font the page has loaded
+    const ink = document.createElement('canvas').getContext('2d');
+    ink.font = "400 1000px 'Geist Variable'";
+    const box = ink.measureText('Hx');
+    return {
+      faces,
+      stacks: { sans: stack('--font-sans'), jp: stack('--font-jp') },
+      geist: { ascent: box.fontBoundingBoxAscent / 1000, descent: box.fontBoundingBoxDescent / 1000 },
+    };
+  }, text);
+  // No download; regular Roboto for the light face too (a phone need not have a light one by that name)
+  expect(faces.map((f) => [f.family, f.weight, f.src])).toEqual([
+    ['Geist Fallback', '400', 'local(Arial), local(Liberation Sans)'],
+    ['Geist Fallback Roboto', '400', 'local(Roboto), local(Roboto-Regular)'],
+    ['Geist Fallback Roboto', '300', 'local(Roboto), local(Roboto-Regular)'],
+  ]);
+  // After the web fonts, before the system's own; the Japanese stack takes the Arial face only (see global.css)
+  expect(stacks.sans.slice(-4)).toEqual(['Geist Fallback', 'Geist Fallback Roboto', 'system-ui', 'sans-serif']);
+  expect(stacks.jp.slice(-3)).toEqual(['Geist Fallback', 'system-ui', 'sans-serif']);
+  expect(text[300].length).toBeGreaterThan(300);
+  expect(text[400].length).toBeGreaterThan(3000);
+  for (const face of faces) {
+    const name = `${face.family} ${face.weight}`;
+    // The overrides are a share of the scaled size: scaled back they are Geist's ascent and descent, to the 0.1 % they are typed in
+    expect(Math.abs(face.size * face.ascent - geist.ascent), `${name}: ascent`).toBeLessThan(0.0015);
+    expect(Math.abs(face.size * face.descent - geist.descent), `${name}: descent`).toBeLessThan(0.0015);
+    expect(face.gap, name).toBe('0%');
+    // Arial and Roboto are within a few per cent of Geist: a scale outside that is a typing slip
+    expect(face.size, `${name}: size-adjust`).toBeGreaterThan(0.99);
+    expect(face.size, `${name}: size-adjust`).toBeLessThan(1.04);
+    // Where the machine has the font (CI has Liberation Sans, a phone has Roboto), the text is as wide as in Geist, to 1 %
+    if (face.width !== null) expect(Math.abs(face.width - 1), `${name}: width against Geist ${face.width}`).toBeLessThan(0.01);
+  }
+});
+
 test('system fonts that stand in for the Japanese face are not set narrower than it', async ({ page }) => {
   await page.goto('/about/');
   const body = await page.evaluate(() => {
