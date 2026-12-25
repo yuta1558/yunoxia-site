@@ -15,7 +15,8 @@
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
-# Images: never overwrite in place; use a new filename (e.g. ogp-v3.png)
+# Images: never overwrite in place; use a new filename (e.g. ogp-v3.png); share cards under /assets/cards/
+# keep their filename and carry a hash of the picture in the query instead (scripts/cards.mjs)
 /assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

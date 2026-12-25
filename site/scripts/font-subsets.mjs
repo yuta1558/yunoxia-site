@@ -18,8 +18,11 @@ const walk = (dir) =>
     return statSync(p).isDirectory() ? walk(p) : [p];
   });
 
+// Text lives in these files. Of the .mjs helpers only page-heads.mjs is read: the headlines of the fixed pages
+// are typed there and nowhere else. The others stay out: the bounds of their regular expressions would count
+// as text, and the few words they print (states, sections) also stand in a file that is read.
 const used = new Set();
-for (const file of walk('src').filter((f) => /\.(astro|md|mdx|ts|json)$/.test(f) && !f.endsWith('.generated.css'))) {
+for (const file of walk('src').filter((f) => /\.(astro|md|mdx|ts|json)$|[\\/]page-heads\.mjs$/.test(f) && !f.endsWith('.generated.css'))) {
   for (const ch of readFileSync(file, 'utf8')) used.add(ch.codePointAt(0));
 }
 

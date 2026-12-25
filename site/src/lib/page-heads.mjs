@@ -1,5 +1,5 @@
 // The headline (h1) and the title of each fixed page, by path. The page takes both from here, and its
-// share card (src/lib/card-pages.ts) takes the same headline: change one here and `node scripts/cards.mjs
+// share card (src/pages/lab/cards/_cards.ts) takes the same headline: change one here and `node scripts/cards.mjs
 // --check` names the card that has to be made again. Works and Log entries have theirs in front matter.
 //
 // head:  the phrases the h1 may break between (.phrases), each as it is printed, full stop included.
