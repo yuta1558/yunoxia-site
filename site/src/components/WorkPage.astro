@@ -196,10 +196,17 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
   }
 
   /* A title with a group (a nested list in `phrases`: a long compound word that should stay whole).
-     Under 48rem the hero is one column. Where the title's box is at least 11em wide, a group has a
-     line's worth of room and stays whole (the inline-block of .phrases; eleven characters, the longest
-     group today, need 10.5em). On a narrower phone it would take lines of its own and leave its
-     neighbours alone on theirs, so there its phrases flow with the others and the word breaks once.
+     Under 48rem the hero is one column. Where the title's box is at least 11em wide (today a screen
+     from 432 px), the group is one piece (the inline-block of .phrases): eleven characters, the longest
+     group today, need 10.5em. In a box narrower than the word, one piece would take lines of its own
+     and break all the same, so under 11em its phrases flow with the others and the word breaks once.
+     Whole costs a line in one band, and the line is kept: with the box from about 12.4em to 14.1em
+     (476 to 536 px) the word stands on a line of its own and the title takes three lines, where
+     flowing phrases would take two. On its own page a title keeps its word.
+     11em assumes the title's own letter spacing (-0.05em). With a reader's wider spacing (0.12em, the
+     override of WCAG 1.4.12) the word needs 12.3em: in a box from 11em to 12.3em (432 to 474 px) the
+     group is then one piece that does not fit its line, breaks at its seam all the same, and the
+     title takes four lines instead of three. Nothing is cut and nothing scrolls sideways.
      The title's box is the query container, so it takes the column's width instead of its content's. */
   .work-hero--group .page-title {
     container-type: inline-size;
