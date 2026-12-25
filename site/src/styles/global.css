@@ -44,7 +44,7 @@
 :root {
   --paper: #efece5;
   --surface: #e4e0d6;
-  --panel: #d9d4c8;
+  --panel: #dcd7cb;
   --ink: #121211;
   --muted: #5e5b54;
   --line: #d2cdc1;
@@ -1322,7 +1322,7 @@ html .prose[lang='ko'] > p {
   :root[data-theme='dark'] {
     --paper: #efece5;
     --surface: #e4e0d6;
-    --panel: #d9d4c8;
+    --panel: #dcd7cb;
     --ink: #121211;
     --muted: #5e5b54;
     --line: #d2cdc1;
