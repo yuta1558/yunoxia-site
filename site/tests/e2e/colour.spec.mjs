@@ -125,6 +125,8 @@ test.describe('buttons', () => {
         const s = getComputedStyle(el);
         return { ground: s.backgroundColor, edge: s.borderTopStyle, edgeColour: s.borderTopColor, text: s.color };
       };
+      // A change under the pointer arrives through a transition: read at once, the look is still the one at rest
+      const settled = (el) => Promise.all(el.getAnimations().map((animation) => animation.finished));
       const line = page.locator('button.btn--line:enabled').first();
       expect((await line.evaluate(look)).ground, '.btn sets `background: none` in global.css').toBe('rgba(0, 0, 0, 0)');
 
@@ -136,11 +138,13 @@ test.describe('buttons', () => {
         expect(rest, 'the :disabled rule comes after the hover rules of .btn in global.css').toEqual({ ground: 'rgba(0, 0, 0, 0)', edge: 'dashed', edgeColour: muted, text: muted });
         await button.hover({ force: true });
         expect(await button.evaluate((el) => el.matches(':hover'))).toBe(true);
+        await button.evaluate(settled);
         expect(await button.evaluate(look), 'nothing changes under the pointer').toEqual(rest);
       }
       // An enabled one does change, so the comparison above can see a change
       const rest = await line.evaluate(look);
       await line.hover();
+      await line.evaluate(settled);
       expect(await line.evaluate(look)).not.toEqual(rest);
     });
   }
