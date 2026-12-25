@@ -562,6 +562,15 @@ test.describe('forced colours', () => {
   }
 });
 
+test('a button is set in the typeface of its page', async ({ page }) => {
+  for (const path of ['/', '/en/', '/en/works/hevort-lite/', KO_WORK, '/lab/components/']) {
+    await page.goto(path);
+    const [text, ...buttons] = await page.evaluate(() => [document.body, ...document.querySelectorAll('main .btn')].map((el) => getComputedStyle(el).fontFamily));
+    expect(buttons.length, path).toBeGreaterThan(0);
+    for (const family of buttons) expect(family, `${path}: .btn inherits its font-family (global.css)`).toBe(text);
+  }
+});
+
 test.describe('small screens', () => {
   test('footer links are 44px rows at 390px, and the footer still fits', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
