@@ -1343,6 +1343,22 @@ html .prose[lang='ko'] > p {
   }
 }
 
+/* Forced colours repaint text and boxes but not SVG paint: a drawing would keep the stored theme's ink, dark on a
+   dark canvas. Every drawing takes the system's text colour instead. On svg, never on :root: the scene and the
+   bead read hex values there. */
+@media (forced-colors: active) {
+  svg {
+    --ink: CanvasText;
+    --muted: CanvasText;
+    --pen: CanvasText;
+    --fg: CanvasText;
+    --accent: CanvasText;
+    --band-ink: CanvasText;
+    --band-pen: CanvasText;
+    --line: GrayText;
+  }
+}
+
 /* Printing: ink on paper. The dark theme is not for print (see its block at the top), so the tokens hold their
    PAPER values here and no colour is typed. The band becomes paper too. */
 @media print {

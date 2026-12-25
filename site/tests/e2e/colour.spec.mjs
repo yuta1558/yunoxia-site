@@ -145,3 +145,34 @@ test.describe('buttons', () => {
     });
   }
 });
+
+test.describe('forced colours', () => {
+  // The system's palette follows the light or dark system; the stored theme is a second, separate choice
+  for (const system of ['light', 'dark']) {
+    for (const theme of ['light', 'dark']) {
+      test(`every drawing is drawn in the system's colours (${system} system, ${theme} theme stored)`, async ({ page }) => {
+        await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+        await page.emulateMedia({ forcedColors: 'active', colorScheme: system, reducedMotion: 'reduce' });
+        for (const [path, drawing] of [['/', '.top-scene__fallback'], ['/', '.xray'], ['/works/yunoxia-renewal/', '.art'], ['/research/', '.density svg'], ['/research/', '.bars svg'], ['/research/', '.arrow'], ['/404.html', '.missing svg']]) {
+          if (new URL(page.url(), 'http://x').pathname !== path) await page.goto(path);
+          const { canvas, paints } = await page.evaluate((selector) => {
+            const ground = getComputedStyle(document.body).backgroundColor;
+            const found = [];
+            for (const el of document.querySelectorAll(`${selector} :is(path, line, rect, circle, ellipse, polyline, polygon, text)`)) {
+              const s = getComputedStyle(el);
+              if (s.display === 'none') continue;
+              const paint = el.localName === 'text' || s.stroke === 'none' ? s.fill : s.stroke;
+              found.push(`${el.localName} ${paint}`);
+            }
+            return { canvas: ground, paints: [...new Set(found)] };
+          }, drawing);
+          expect(paints.length, `${path}: ${drawing} was not found; if it was renamed, rename it here`).toBeGreaterThan(0);
+          for (const paint of paints) {
+            const [shape, ...colour] = paint.split(' ');
+            expect(contrast(colour.join(' '), canvas), `${path}: ${drawing}, ${paint} on ${canvas}. Draw it with a token that the svg rule of global.css sets in forced colours`).toBeGreaterThanOrEqual(shape === 'text' ? 4.5 : 3);
+          }
+        }
+      });
+    }
+  }
+});
