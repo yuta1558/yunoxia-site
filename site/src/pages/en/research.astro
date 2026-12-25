@@ -4,12 +4,15 @@ import ConversionDiagram from '../../research/ConversionDiagram.astro';
 import VerificationChart from '../../research/VerificationChart.astro';
 import ProfileDensity from '../../research/ProfileDensity.astro';
 import ProfileSpace from '../../research/ProfileSpace.astro';
+import { PAGE_HEADS } from '../../lib/page-heads.mjs';
+
+const { title, head } = PAGE_HEADS['/en/research/'];
 ---
 
-<Base title="Research" description="Converting filament profiles between slicer dialects, through an intermediate representation made of physical quantities.">
+<Base title={title} description="Converting filament profiles between slicer dialects, through an intermediate representation made of physical quantities.">
   <article class="wrap page">
     <p class="eyebrow">Research</p>
-    <h1 class="page-title">Converting filament profiles between slicer dialects.</h1>
+    <h1 class="page-title">{head}</h1>
 
     <div class="prose">
       <p>

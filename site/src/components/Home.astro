@@ -11,6 +11,7 @@ import { contour } from './toolpath';
 import { type Lang, localPath } from '../i18n/ui';
 import { topWorks } from '../lib/top-works.mjs';
 import { sheetOf } from '../lib/sheet.mjs';
+import { PAGE_HEADS } from '../lib/page-heads.mjs';
 
 interface Props {
   // The top page exists in Japanese and English only
@@ -31,7 +32,7 @@ const sheet = `Sheet ${sheetOf('/')}`;
 // what the first reading calls them: 「系統」 / "sources", as Research counts them.
 const t = {
   ja: {
-    h1: ['分解して、', '理解して、', '作り替える。'],
+    h1: PAGE_HEADS['/'].head,
     // Whose site, and about what, one line each. The field is named as About names it.
     lead: ['ゆーの制作と研究。', '軸は 3D プリンティング。'],
     heroCta: '作ったものを見る',
@@ -61,7 +62,7 @@ const t = {
     aboutCta: 'ゆーについて',
   },
   en: {
-    h1: ['Take it apart.', 'Understand it.', 'Remake it.'],
+    h1: PAGE_HEADS['/en/'].head,
     lead: ['Making and research by Yu,', 'centred on 3D printing.'],
     heroCta: 'See the work',
     steps: ['01 Take apart — split the part into blocks of layers', '02 Understand — measure each layer, turn the shape into numbers', '03 Remake — redraw the measured shape and print it again'],
