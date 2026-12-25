@@ -1,6 +1,6 @@
 ---
 title: LPD8 DMX Kit
-summary: A kit that takes DJ-event lighting from turning knobs one by one to a single pad press.
+summary: A kit that takes DJ-event lighting from turning several knobs at once to a single pad press.
 status: Done
 updated: 2026-10-18
 tags: [DMX, MIDI, QLC+]

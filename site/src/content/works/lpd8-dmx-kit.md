@@ -1,6 +1,6 @@
 ---
 title: LPD8 DMX Kit
-summary: ノブを一つずつ回していた DJ イベントの照明を、パッド一押しで切り替えられるようにしたキット。
+summary: ノブを何本も同時に回していた DJ イベントの照明を、パッド一押しで切り替えられるようにしたキット。
 status: 完了
 updated: 2026-10-18
 tags: [DMX, MIDI, QLC+]
