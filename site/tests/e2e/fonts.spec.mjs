@@ -59,6 +59,9 @@ test('/research/: weight 700 is for the top h1 only, so Research downloads none'
 });
 
 // The faces that hold Geist's place (global.css, top): Arial where there is one, Roboto on an Android phone
+// What a stand-in face covers, as the browser writes it back: Basic Latin, Latin-1, the dashes, quotes and the ellipsis
+const LATIN_RANGE = 'U+20-7E, U+A0-FF, U+2010-2026';
+
 test("the faces that stand in for Geist are local, in the stacks, and have Geist's line box and width", async ({ page }) => {
   // The English pages' own text, by the weight it is set in (light headlines, regular text)
   const text = { 300: '', 400: '' };
@@ -95,6 +98,7 @@ test("the faces that stand in for Geist are local, in the stacks, and have Geist
           family,
           weight,
           src: value(r, 'src').replace(/["']/g, ''),
+          range: value(r, 'unicode-range'),
           size: parseFloat(value(r, 'size-adjust')) / 100,
           ascent: parseFloat(value(r, 'ascent-override')) / 100,
           descent: parseFloat(value(r, 'descent-override')) / 100,
@@ -121,6 +125,8 @@ test("the faces that stand in for Geist are local, in the stacks, and have Geist
     ['Geist Fallback Roboto', '400', 'local(Roboto), local(Roboto-Regular)'],
     ['Geist Fallback Roboto', '300', 'local(Roboto), local(Roboto-Regular)'],
   ]);
+  // Latin only: with another range a face stands in for nothing, and the width below would read as "no such font"
+  for (const face of faces) expect(face.range, `${face.family} ${face.weight}: unicode-range`).toBe(LATIN_RANGE);
   // After the web fonts, before the system's own; the Japanese stack takes the Arial face only (see global.css)
   expect(stacks.sans.slice(-4)).toEqual(['Geist Fallback', 'Geist Fallback Roboto', 'system-ui', 'sans-serif']);
   expect(stacks.jp.slice(-3)).toEqual(['Geist Fallback', 'system-ui', 'sans-serif']);
@@ -138,6 +144,22 @@ test("the faces that stand in for Geist are local, in the stacks, and have Geist
     // Where the machine has the font (CI has Liberation Sans, a phone has Roboto), the text is as wide as in Geist, to 1 %
     if (face.width !== null) expect(Math.abs(face.width - 1), `${name}: width against Geist ${face.width}`).toBeLessThan(0.01);
   }
+});
+
+// On a Japanese page --font-sans has Zen Kaku second, and its Latin file is preloaded: it lands before Geist. A line
+// of English then wraps in the stand-in, in Zen Kaku and in Geist, and what follows it moves twice (layout shift
+// up to 0.11 at 768px on the 404 page). Its stack is the page's without Zen Kaku.
+test('the English line of the Japanese 404 page never passes through Zen Kaku', async ({ page }) => {
+  await page.goto('/no-such-page/');
+  const { line, sans } = await page.evaluate(() => {
+    const list = (value) => value.replace(/["']/g, '').split(',').map((s) => s.trim());
+    return {
+      line: list(getComputedStyle(document.querySelector('.missing__en')).fontFamily),
+      sans: list(getComputedStyle(document.documentElement).getPropertyValue('--font-sans')),
+    };
+  });
+  expect(sans).toContain('Zen Kaku Gothic New');
+  expect(line).toEqual(sans.filter((family) => family !== 'Zen Kaku Gothic New'));
 });
 
 test('system fonts that stand in for the Japanese face are not set narrower than it', async ({ page }) => {

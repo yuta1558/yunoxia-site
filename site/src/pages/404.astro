@@ -96,10 +96,11 @@ import Base from '../layouts/Base.astro';
     gap: var(--space-3);
   }
 
-  /* The secondary line: smaller, muted, and no wider than the Japanese text above it */
+  /* The secondary line: smaller, muted, and no wider than the Japanese text above it. English only, so the stack
+     leaves Zen Kaku out: its preloaded Latin file lands before Geist and would wrap the line a second time */
   .missing__en {
     max-width: 28em;
-    font-family: var(--font-sans);
+    font-family: 'Geist Variable', 'Geist Fallback', 'Geist Fallback Roboto', system-ui, sans-serif;
     font-size: 0.95rem;
     line-height: 1.7;
     letter-spacing: 0;
