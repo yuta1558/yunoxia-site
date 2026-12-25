@@ -451,9 +451,9 @@ test.describe('update marks', () => {
 });
 
 test.describe('focus ring of a switch', () => {
-  // The labels of a switch touch, and the chosen one is filled with ink. A label later in the row is
-  // painted over the one before it, so the ring of a focused label used to lose the side under a chosen
-  // neighbour: the strip just inside that neighbour looked the same with and without the focus.
+  // The labels of a switch touch, and the chosen one is filled with ink, too close in tone to the ring for
+  // the ring to be seen on it. So the ring lies inside its own label: a strip of that label changes with the
+  // focus, and the strip next to it, in the chosen neighbour, does not.
   for (const [name, path, focused, chosen] of [
     ['theme: AUTO beside the chosen PAPER', '/about/', '[data-theme-switch] [data-choice="auto"]', '[data-theme-switch] [data-choice="light"]'],
     ['language: JA beside the current EN', '/en/about/', '.foot-controls .seg a[hreflang="ja"]', '.foot-controls .seg .seg__on'],
@@ -469,18 +469,39 @@ test.describe('focus ring of a switch', () => {
       expect(await el.evaluate((a, sel) => a.nextElementSibling === document.querySelector(sel), chosen)).toBe(true);
       await expect.poll(() => page.locator(chosen).evaluate((c) => getComputedStyle(c).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
       const box = await el.boundingBox();
-      // Where the ring's right side is drawn (2px wide, 2px off the label): inside the neighbour, clear of its text
-      const clip = { x: box.x + box.width + 1, y: box.y + 8, width: 4, height: box.height - 16 };
+      // The ring's right side is 2px wide, 2px inside the label's edge; the neighbour's strip is clear of its text
+      const strip = (x) => page.screenshot({ clip: { x, y: box.y + 8, width: 4, height: box.height - 16 } });
+      const own = box.x + box.width - 5;
+      const next = box.x + box.width + 1;
       await page.evaluate(() => document.activeElement?.blur());
-      const plain = await page.screenshot({ clip });
+      const plain = [await strip(own), await strip(next)];
       // A key press first, so the focus counts as keyboard focus
       await page.keyboard.press('Shift');
       await el.focus();
       expect(await el.evaluate((a) => a.matches(':focus-visible'))).toBe(true);
-      const ringed = await page.screenshot({ clip });
-      expect(plain.equals(ringed), 'the ring must show over the chosen neighbour').toBe(false);
+      expect(plain[0].equals(await strip(own)), 'the ring must show inside the focused label (.seg in Base.astro: outline-offset)').toBe(false);
+      expect(plain[1].equals(await strip(next)), 'the ring must stay off the chosen neighbour, where it is under 3:1').toBe(true);
     });
   }
+
+  test('on the chosen label the ring takes the colour of its text, also in forced colours', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+    await page.goto('/about/');
+    for (const forcedColors of ['none', 'active']) {
+      await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light', forcedColors });
+      await page.keyboard.press('Shift');
+      const chosen = page.locator('[data-theme-switch] [aria-pressed="true"]');
+      await chosen.focus();
+      const c = await chosen.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { visible: el.matches(':focus-visible'), ring: s.outlineColor, width: s.outlineWidth, text: s.color, fill: s.backgroundColor };
+      });
+      expect(c.visible).toBe(true);
+      expect(c.width).toBe('2px');
+      expect(c.ring, `forced colours: ${forcedColors}`).toBe(c.text);
+      expect(c.ring).not.toBe(c.fill);
+    }
+  });
 });
 
 test.describe('forced colours', () => {

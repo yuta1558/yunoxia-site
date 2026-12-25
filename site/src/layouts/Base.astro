@@ -550,11 +550,14 @@ const structured = [
     transition: none;
   }
 
-  /* The labels touch, and one later in the row is painted over the one before it: lifted, a focused label
-     shows its whole ring over a chosen (filled) neighbour */
+  /* The labels touch, so the ring lies inside its label. Outside, as elsewhere, one side of it would lie on a
+     chosen neighbour's fill, at 2.8:1 (BLUEPRINT 2.0:1). On the chosen label itself it is paper on ink. */
   .seg > :focus-visible {
-    position: relative;
-    z-index: 1;
+    outline-offset: -4px;
+  }
+
+  .seg > :is(.seg__on, [aria-pressed='true']):focus-visible {
+    outline-color: var(--paper);
   }
 
   .foot-sheet {
@@ -694,6 +697,10 @@ const structured = [
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
+    }
+
+    .seg > :is(.seg__on, [aria-pressed='true']):focus-visible {
+      outline-color: HighlightText;
     }
   }
 </style>
