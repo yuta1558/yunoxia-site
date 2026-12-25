@@ -179,9 +179,9 @@ for (const path of routes) {
     if (path.startsWith('/log/')) {
       expect(alts).toEqual({});
     } else if (Object.keys(alts).length) {
-      expect(alts['x-default']).toBeTruthy();
       // Every page with alternates has Japanese and lists itself
       expect(alts.ja, 'ja alternate').toBeTruthy();
+      expect(alts['x-default'], `${path}: x-default is the English version where there is one, else the Japanese (alternates in Base.astro)`).toBe(alts.en ?? alts.ja);
       expect(alts[langOfPath(path)]).toBe(path);
       for (const [lang, target] of Object.entries(alts)) {
         if (lang === 'x-default') continue;
@@ -248,9 +248,19 @@ test.describe('cards', () => {
       expect(seen.get(key), `${path} has the title of another page: "${title}"`).toBeUndefined();
       seen.set(key, path);
       expect(['Works', 'Research', 'Log', 'About'], `${path}: the title is only the section's name. Say what is there (src/lib/page-heads.mjs)`).not.toContain(title.replace(/ — yunoxia$/, ''));
-      // The limit is for the title itself: the site's name at its end may be cut, and stands above it in a preview anyway
-      const bytes = Buffer.byteLength(og['og:title'].replace(/ — yunoxia$/, ''));
+      const bytes = Buffer.byteLength(og['og:title']);
       expect(bytes, `${path}: og:title has ${bytes} bytes in UTF-8, and Discord cuts it at 70. Shorten the title`).toBeLessThanOrEqual(70);
+    }
+  });
+
+  // A preview shows og:site_name beside the title: with the name in both, it stands there twice
+  test('og:title is the page’s title without the site’s name, except on the top pages', async ({ page, request }) => {
+    for (const path of [...routes, ...MISSING.map(([missing]) => missing)]) {
+      const { title, og } = await headOf({ page, request }, path);
+      const top = path === '/' || path === '/en/';
+      if (!top) expect(title, path).toMatch(/ — yunoxia$/);
+      expect(og['og:title'], `${path}: og:title repeats og:site_name (shareTitle in Base.astro)`).toBe(top ? title : title.replace(/ — yunoxia$/, ''));
+      expect(og['og:site_name'], path).toBe('yunoxia');
     }
   });
 

@@ -44,6 +44,9 @@ const {
 
 const siteName = 'yunoxia';
 const fullTitle = title ? `${title} — ${siteName}` : `${siteName} — ${t.siteTagline}`;
+// A link preview shows og:site_name beside og:title, so the name is not repeated there (the top pages, whose
+// title is the name, keep it). The post Function writes og:title the same way.
+const shareTitle = title || fullTitle;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 // The page's share card: made by scripts/cards.mjs, never by hand
 const card = shareCard(Astro.url.pathname, lang);
@@ -55,10 +58,12 @@ const paper = { light: '#efece5', dark: '#0d1430' };
 // The page in its other languages: hreflang alternates, og:locale, the header link and the footer switch
 const versions = versionsOf(Astro.url.pathname);
 const others = LANGS.filter((l) => l !== lang && versions[l]);
+// x-default is for readers of every other language: the English page, where there is one
+const fallback = versions.en ?? versions.ja;
 const alternates = others.length
   ? [
       ...LANGS.filter((l) => versions[l]).map((l) => ({ hreflang: l, href: new URL(versions[l]!, Astro.site) })),
-      ...(versions.ja ? [{ hreflang: 'x-default', href: new URL(versions.ja, Astro.site) }] : []),
+      ...(fallback ? [{ hreflang: 'x-default', href: new URL(fallback, Astro.site) }] : []),
     ]
   : [];
 // The language link is always there, in the header and in the footer switch. A page with other versions
@@ -122,7 +127,7 @@ const structured = [
 
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={siteName} />
-    <meta property="og:title" content={fullTitle} />
+    <meta property="og:title" content={shareTitle} />
     <meta property="og:description" content={description} />
     {!noCanonical && <meta property="og:url" content={canonical} />}
     <meta property="og:image" content={new URL(card.url, Astro.site)} />
