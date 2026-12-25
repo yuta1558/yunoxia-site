@@ -1,0 +1,115 @@
+---
+// Contact sheet of the share cards: every page's link preview at the size a chat shows it, and its card
+// at full size. The pictures are the committed ones; the title and the description are read from each page
+// as it is served, so that nothing here can differ from what is really sent.
+// Not linked, noindex, and left out of the sitemap with the other lab pages.
+import Base from '../../../layouts/Base.astro';
+import { shareCard } from '../../../lib/cards.mjs';
+import { cardPages } from './_cards';
+
+const cards = (await cardPages()).map(({ page, lang }) => ({ page, lang, ...shareCard(page, lang) }));
+---
+
+<Base title="Share cards" description="共有カードの見本。" noindex>
+  <div class="sheet">
+    <p class="eyebrow">Lab · {cards.length} cards</p>
+    <h1 class="page-title">共有カードの見本。</h1>
+    <p class="intro">リンクを共有したときに出る見出し、説明、画像です。上はチャットで見える大きさ（<span class="nw">幅 360 px</span>）、下は原寸です。</p>
+    <ol>
+      {cards.map((c) => (
+        <li data-page={c.page}>
+          <p class="meta"><a href={c.page}>{c.page}</a></p>
+          <div class="preview" lang={c.lang}>
+            <img src={c.url} width={c.width} height={c.height} alt={c.alt} loading="lazy" decoding="async" />
+            <p class="preview-title" data-title></p>
+            <p class="preview-text" data-text></p>
+          </div>
+          <img class="full" src={c.url} width={c.width} height={c.height} alt="" loading="lazy" decoding="async" />
+        </li>
+      ))}
+    </ol>
+  </div>
+</Base>
+
+<script>
+  for (const li of document.querySelectorAll<HTMLElement>('li[data-page]')) {
+    fetch(li.dataset.page!)
+      .then((r) => r.text())
+      .then((html) => {
+        const head = new DOMParser().parseFromString(html, 'text/html');
+        const og = (name: string) => head.querySelector<HTMLMetaElement>(`meta[property="og:${name}"]`)?.content ?? '';
+        li.querySelector('[data-title]')!.textContent = og('title');
+        li.querySelector('[data-text]')!.textContent = og('description');
+      });
+  }
+</script>
+
+<style>
+  /* Wider than .wrap: a card at full size is 1200px */
+  .sheet {
+    max-width: calc(1200px + 2 * var(--gutter));
+    margin-inline: auto;
+    padding: var(--section-y) var(--gutter);
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-6) var(--space-12);
+    border-top: var(--rule-hair) solid var(--line);
+  }
+
+  .preview {
+    display: grid;
+    grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: var(--space-2) var(--space-6);
+  }
+
+  .preview img {
+    grid-row: 1 / 3;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    /* Paper on paper: the edge of the picture */
+    outline: var(--rule-hair) solid var(--line);
+  }
+
+  .meta {
+    text-transform: none;
+  }
+
+  .full {
+    max-width: 1200px;
+  }
+
+  .preview-title {
+    line-height: 1.5;
+  }
+
+  .preview-text {
+    max-width: var(--measure);
+    font-size: var(--step--1);
+    line-height: 1.7;
+    color: var(--muted);
+  }
+
+  @media (max-width: 48rem) {
+    .preview {
+      grid-template-columns: minmax(0, 360px);
+    }
+
+    .preview img {
+      grid-row: auto;
+    }
+  }
+</style>
