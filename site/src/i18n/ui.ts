@@ -85,7 +85,8 @@ export const topLabel = {
 export const langOf = (pathname: string): Lang =>
   pathname === '/en' || pathname.startsWith('/en/') ? 'en' : pathname === '/ko' || pathname.startsWith('/ko/') ? 'ko' : 'ja';
 
-// Pages that exist in Japanese and English. Log, its entries and 404 are Japanese-only.
+// Pages that exist in Japanese and English. Log and its entries are Japanese-only; the two 404 pages have no
+// address, so neither is a version of the other.
 const translatable = /^\/(?:(?:works(?:\/[^/]+)?|research|about)\/)?$/;
 
 // Pages with a Korean version: one per Markdown file under src/content/ko/works
