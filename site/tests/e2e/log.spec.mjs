@@ -110,12 +110,14 @@ test.describe('on a Pages dev server', () => {
     }
   });
 
-  test('no parent level is a 404, and a post has one address', async ({ request }) => {
+  test('no parent level or old address is a 404, and a post has one address', async ({ request }) => {
     const expected = {
       '/log/p': [301, '/log/'], '/log/p/': [301, '/log/'],
       '/en/log': [302, '/log/'], '/en/log/': [302, '/log/'],
       '/ko': [302, '/'], '/ko/': [302, '/'],
       '/ko/works': [302, '/works/'], '/ko/works/': [302, '/works/'],
+      // The addresses of the site before 2026, as its files and as its own host spelled them
+      '/links.html': [301, '/about/'], '/links': [301, '/about/'],
     };
     const [post] = await posts(request);
     expected[post.slice(0, -1)] = [308, post];
