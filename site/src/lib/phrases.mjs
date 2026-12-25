@@ -18,7 +18,10 @@ export function partText(part) {
   return (Array.isArray(part) ? part.map(partText).join('') : String(part)).trim();
 }
 
-/** True when the seam between two phrases of a free list needs a space. */
+/**
+ * True when the seam between two phrases of a free list needs a space. setPhrases asks phrase by
+ * phrase (groups opened); asked about a group, the answer goes by its outer characters.
+ */
 export function seamSpace(before, after, lang) {
   if (lang !== 'ja') return true;
   const a = partText(before).at(-1) ?? '';

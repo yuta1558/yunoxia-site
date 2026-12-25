@@ -4,8 +4,10 @@ import { z } from 'astro/zod';
 import { phrasesProblem } from './lib/work-title.mjs';
 
 // Optional `phrases`: the title in parts, for a long title that may wrap only between them (the h1
-// and the card name). A part may be a list of its own, one level deep: a group, which stays whole
-// where it fits and breaks between its phrases where it does not (a long compound word).
+// and the card name). A part may be a list of its own, one level deep: a group (a long compound
+// word). On the Work's own page the group stays whole where the title has 11em of room and breaks
+// between its phrases where it does not (WorkPage.astro); in a card it always flows with the other
+// phrases, so the name breaks at the group's seam (WorkCards.astro).
 // The parts must spell the title, so the two cannot drift apart: they are read off the title in
 // order, and the title decides where a space stands between two of them.
 const phrase = z.string().min(1);

@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { seamSpace, setPhrases, titleSeams } from '../../src/lib/phrases.mjs';
 import { joinPhrases, phrasesProblem } from '../../src/lib/work-title.mjs';
+import { readFileSync } from 'node:fs';
+import { readPhrases } from './helpers/works.mjs';
 
 // Titles the old check (join the parts by the seam rule, compare with the title) refused though
 // they are right, or would have set wrong: [title, phrases, language].
@@ -81,8 +83,12 @@ test('seamSpace: in a Japanese list two Latin words or numbers are not set flush
 });
 
 test('the top page statement joins as before', () => {
-  const ja = ['7,000 件を超える', ['公開プロファイルを', '読んだ。'], ['同じフィラメント', 'でも、'], ['公式設定の', '最大体積流量は'], '2.5 倍までずれる。'];
+  // The lists the page has now, read from Home.astro: a copy kept here once fell behind the page
+  const home = readFileSync(new URL('../../src/components/Home.astro', import.meta.url), 'utf8');
+  const lists = [...home.matchAll(/^ *statement: (\[.*\]),$/gm)].map((m) => readPhrases(m[1], 'Home.astro'));
+  assert.equal(lists.length, 2, 'Home.astro has two statements: Japanese, then English');
+  const [ja, en] = lists;
+  assert.ok(ja.some(Array.isArray) && en.some(Array.isArray), 'both hold a group');
   assert.equal(joinPhrases(ja, 'ja'), '7,000 件を超える公開プロファイルを読んだ。同じフィラメントでも、公式設定の最大体積流量は 2.5 倍までずれる。');
-  const en = ['I read more than', '7,000 public profiles.', 'For the same filament,', ['the official', 'max volumetric flow'], 'differs by up to 2.5×.'];
   assert.equal(joinPhrases(en, 'en'), 'I read more than 7,000 public profiles. For the same filament, the official max volumetric flow differs by up to 2.5×.');
 });

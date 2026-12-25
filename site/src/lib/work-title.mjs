@@ -1,9 +1,10 @@
 // A work whose title is too long for one line can say where it may break: front matter `phrases`
 // lists the title in parts, and the h1 and the card name wrap only between them (.phrases in
 // global.css; the design system: a name never breaks in the middle of a phrase). A part may be a
-// list of its own: a group, which stays whole where it fits and breaks between its phrases where it
-// does not (a long compound word). `title` stays the one source for <title>, the breadcrumb, cards
-// without phrases and RSS, so the parts must spell it.
+// list of its own: a group (a long compound word). On the Work's own page the group stays whole
+// where the title has 11em of room and breaks between its phrases where it does not; in a card it
+// always flows with the other phrases (WorkPage.astro, WorkCards.astro). `title` stays the one
+// source for <title>, the breadcrumb, cards without phrases and RSS, so the parts must spell it.
 import { withFullStop } from './headline.mjs';
 import { setPhrases, titleSeams } from './phrases.mjs';
 
@@ -20,6 +21,7 @@ export function phrasesProblem(title, phrases) {
 /**
  * The text of the parts as Phrases.astro sets them (lib/phrases.mjs): with a `title`, its own white
  * space at each seam (parts that do not spell it throw); without one, by the seam rule for free lists.
+ * No page calls this: it is the unit tests' oracle for the text a list sets.
  */
 export function joinPhrases(phrases, lang = 'ja', title) {
   return setPhrases(phrases, lang, title)
