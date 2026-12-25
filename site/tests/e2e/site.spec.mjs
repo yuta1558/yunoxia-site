@@ -193,6 +193,90 @@ for (const path of routes) {
   });
 }
 
+// What a shared link shows: og:title and the page's own card (scripts/cards.mjs)
+test.describe('cards', () => {
+  const REMAKE = 'npm run build, npm run cards, npm run build';
+
+  /** Of a page as it is served: its title, its h1, and the og: tags in the order they stand */
+  const headOf = async ({ page, request }, path) => {
+    const html = await (await request.get(path)).text();
+    return page.evaluate((source) => {
+      const doc = new DOMParser().parseFromString(source, 'text/html');
+      const tags = [...doc.querySelectorAll('meta[property^="og:"]')].map((m) => [m.getAttribute('property'), m.content]);
+      return { title: doc.title, h1: doc.querySelector('h1').textContent, tags, og: Object.fromEntries(tags) };
+    }, html);
+  };
+
+  test('every page of the sitemap has a card of its own', async ({ page, request }) => {
+    const seen = new Set();
+    for (const path of routes) {
+      const { h1, tags, og } = await headOf({ page, request }, path);
+      const image = new URL(og['og:image']);
+      expect(image.origin, path).toBe('https://yunoxia.one');
+      expect(seen.has(image.pathname), `${path} has no card of its own: a new fixed page needs an entry in src/lib/page-heads.mjs, then ${REMAKE}`).toBe(false);
+      seen.add(image.pathname);
+      expect(image.search, path).toMatch(/^\?v=[0-9a-f]{8}$/);
+
+      const answer = await request.get(image.pathname + image.search);
+      expect(answer.status(), image.pathname).toBe(200);
+      expect(answer.headers()['content-type'], image.pathname).toBe('image/png');
+
+      // One after another, in this order: what a reader of the tags takes as one picture
+      const at = tags.findIndex(([name]) => name === 'og:image');
+      expect(tags.slice(at, at + 5).map(([name]) => name), path).toEqual(['og:image', 'og:image:width', 'og:image:height', 'og:image:type', 'og:image:alt']);
+      const png = await answer.body();
+      expect([og['og:image:width'], og['og:image:height']], path).toEqual([String(png.readUInt32BE(16)), String(png.readUInt32BE(20))]);
+      expect(og['og:image:type'], path).toBe('image/png');
+      // The card shows the page's headline, so its alt text is the h1, in the page's language
+      const bare = (text) => text.replace(/\s+/g, '');
+      expect(bare(og['og:image:alt']), `${path}: the card shows another headline than the page. ${REMAKE}`).toBe(bare(h1));
+    }
+  });
+
+  test('a page without a card shows the top page’s, in its language', async ({ page, request }) => {
+    for (const [path, card] of [['/404.html', '/assets/cards/top.png'], ['/en/404.html', '/assets/cards/en.png'], ['/lab/components/', '/assets/cards/top.png']]) {
+      const { og } = await headOf({ page, request }, path);
+      expect(new URL(og['og:image']).pathname, path).toBe(card);
+    }
+  });
+
+  test('titles: one of a kind in each language, more than a section’s name, and short enough for a link preview', async ({ page, request }) => {
+    const seen = new Map();
+    for (const path of routes) {
+      const { title, og } = await headOf({ page, request }, path);
+      const key = `${langOfPath(path)} ${title}`;
+      expect(seen.get(key), `${path} has the title of another page: "${title}"`).toBeUndefined();
+      seen.set(key, path);
+      expect(['Works', 'Research', 'Log', 'About'], `${path}: the title is only the section's name. Say what is there (src/lib/page-heads.mjs)`).not.toContain(title.replace(/ — yunoxia$/, ''));
+      // The limit is for the title itself: the site's name at its end may be cut, and stands above it in a preview anyway
+      const bytes = Buffer.byteLength(og['og:title'].replace(/ — yunoxia$/, ''));
+      expect(bytes, `${path}: og:title has ${bytes} bytes in UTF-8, and Discord cuts it at 70. Shorten the title`).toBeLessThanOrEqual(70);
+    }
+  });
+
+  test('the card pages are no pages of the site, and leave its stylesheet whole', async ({ request }) => {
+    const ids = readdirSync('dist/lab/cards', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+    expect(ids.length).toBe(routes.length);
+    expect(routes.filter((path) => path.startsWith('/lab/'))).toEqual([]);
+    for (const id of ['', ...ids.map((d) => `${d}/`)]) expect(await (await request.get(`/lab/cards/${id}`)).text(), id).toContain('<meta name="robots" content="noindex">');
+    // A card page that imports global.css or the fonts itself makes Vite split the one stylesheet of every page in two
+    const about = await (await request.get('/about/')).text();
+    const sheets = [...about.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
+    expect(sheets, 'every page loads one more render-blocking stylesheet: import layouts/Base.astro in src/pages/lab/cards/, never the CSS files').toEqual([expect.stringMatching(/^\/_astro\/Base\.[^/]+\.css$/)]);
+  });
+
+  test('the contact sheet shows each card beside the title and the description its page sends', async ({ page, request }) => {
+    await page.goto('/lab/cards/');
+    const rows = page.locator('li[data-page]');
+    await expect(rows).toHaveCount(routes.length);
+    const row = page.locator('li[data-page="/research/"]');
+    const { og } = await headOf({ page, request }, '/research/');
+    await expect(row.locator('[data-title]')).toHaveText(og['og:title']);
+    await expect(row.locator('[data-text]')).toHaveText(og['og:description']);
+    await expect(row.locator('img').first()).toHaveAttribute('src', og['og:image'].replace('https://yunoxia.one', ''));
+  });
+});
+
 for (const path of routes) {
   test(`no horizontal overflow at 390px: ${path}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

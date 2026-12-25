@@ -8,6 +8,7 @@ import '../styles/global.css';
 import Bead from '../bead/Bead.astro';
 import { LANGS, basePath, currentLabel, jaMarked, langOf, localPath, topLabel, ui, versionLabel, versionsOf } from '../i18n/ui';
 import { koFont } from '../styles/fonts.generated.json';
+import { shareCard } from '../lib/cards.mjs';
 import { jsonLdString, webSite } from '../lib/jsonld.mjs';
 import { NAV_SECTIONS, sectionOf, sheetOf } from '../lib/sheet.mjs';
 
@@ -44,7 +45,8 @@ const {
 const siteName = 'yunoxia';
 const fullTitle = title ? `${title} — ${siteName}` : `${siteName} — ${t.siteTagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const ogImage = new URL('/assets/ogp-v3.png', Astro.site);
+// The page's share card: made by scripts/cards.mjs, never by hand
+const card = shareCard(Astro.url.pathname, lang);
 // The browser's bars (theme-color) take the --paper of each theme in global.css; a unit test compares
 // them (tests/unit/theme-color.test.mjs). Typed here and nowhere else: each meta also keeps its own value
 // in data-paper, and the head and footer scripts, which rewrite `content`, read the values from there.
@@ -123,9 +125,11 @@ const structured = [
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     {!noCanonical && <meta property="og:url" content={canonical} />}
-    <meta property="og:image" content={ogImage} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    <meta property="og:image" content={new URL(card.url, Astro.site)} />
+    <meta property="og:image:width" content={String(card.width)} />
+    <meta property="og:image:height" content={String(card.height)} />
+    <meta property="og:image:type" content={card.type} />
+    <meta property="og:image:alt" content={card.alt} />
     <meta property="og:locale" content={t.ogLocale} />
     {others.map((l) => <meta property="og:locale:alternate" content={ui[l].ogLocale} />)}
     {/* The Latin letters in Japanese text (10 KB, used on every Japanese page): early, so they do not first appear in Geist and wrap differently */}
