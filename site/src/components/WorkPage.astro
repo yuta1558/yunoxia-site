@@ -206,12 +206,12 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
     justify-self: stretch;
   }
 
-  .work-hero--group .page-title > :global(span:has(> span)) {
+  .work-hero--group .page-title > :global(.phrase-group) {
     display: inline;
   }
 
   @container (min-width: 11em) {
-    .work-hero--group .page-title > :global(span:has(> span)) {
+    .work-hero--group .page-title > :global(.phrase-group) {
       display: inline-block;
     }
   }
@@ -234,7 +234,7 @@ const steps = threeSteps(work.body ?? '')?.map((s, i) => ({ ...s, label: STEP_LA
       justify-self: start;
     }
 
-    .work-hero--group .page-title > :global(span:has(> span)) {
+    .work-hero--group .page-title > :global(.phrase-group) {
       display: inline-block;
       white-space: nowrap;
     }

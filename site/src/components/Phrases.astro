@@ -2,9 +2,10 @@
 // Phrase spans for .phrases (each an inline-block, so a line breaks only between phrases).
 // A part may itself be a list of smaller phrases: the line breaks between the outer phrases first,
 // and inside one only when it does not fit the line on its own (a long phrase on a narrow phone).
-// Such a group is found in CSS as `span:has(> span)`: a Work's page decides per width whether the
-// group of its title is one piece or flows with the other phrases (WorkPage.astro); in a card it
-// always flows with them (WorkCards.astro).
+// Such a group carries the class `phrase-group`, which the parents select: a Work's page decides
+// per width whether the group of its title is one piece or flows with the other phrases
+// (WorkPage.astro); in a card it always flows with them (WorkCards.astro). (A class, not
+// `span:has(> span)`: a browser without `:has()` drops the whole rule and the name gains a line.)
 // What stands between two spans comes from lib/phrases.mjs: with a `title` (a Work's name) the
 // white space the title has there, and the parts must spell it; without one a rule decides
 // (a space in English and Korean; flush in Japanese, except where a digit or Latin letter meets
@@ -29,7 +30,7 @@ const set = setPhrases(parts, lang, title);
   <>
     {p.before}
     {p.parts ? (
-      <span>
+      <span class="phrase-group">
         {p.parts.map((s) => (
           <>
             {s.before}

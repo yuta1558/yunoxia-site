@@ -145,6 +145,39 @@ test('the BLTouch card name breaks at the seam of its long word and gives the wo
   }
 });
 
+test('the group of a name is found by its class: without :has() the title and the card name keep their lines', async ({ page }) => {
+  // A browser that does not know :has() drops every rule whose selector holds it (Firefox before 121).
+  // Emulated by deleting those rules: what sets the group must not be among them.
+  const withoutHas = () =>
+    page.evaluate(() => {
+      const strip = (holder) => {
+        for (let i = holder.cssRules.length - 1; i >= 0; i--) {
+          const rule = holder.cssRules[i];
+          if (rule instanceof CSSStyleRule) {
+            if (rule.selectorText.includes(':has(')) holder.deleteRule(i);
+          } else if (rule.cssRules) strip(rule);
+        }
+      };
+      for (const sheet of document.styleSheets) strip(sheet);
+    });
+  const cases = [
+    ['/works/bltouch-troubleshooting/', 'h1.phrases'],
+    ['/works/', 'a.card[href="/works/bltouch-troubleshooting/"] .title'],
+  ];
+  for (const [path, selector] of cases) {
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const name = page.locator(selector);
+      await expect(name.locator('> span > span'), `${path}: the name has a group of two phrases`).toHaveCount(2);
+      const lines = await lineCount(name);
+      await withoutHas();
+      expect(await lineCount(name), `${path} at ${width}px: lines without :has()`).toBe(lines);
+    }
+  }
+});
+
 test('a long card name wraps inside the card: the "+" keeps its place', async ({ page }) => {
   for (const width of [390, 1024, 1188, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
