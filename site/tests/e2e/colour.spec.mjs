@@ -69,3 +69,49 @@ test.describe('a dark band hands its colours down', () => {
     });
   }
 });
+
+test.describe('print', () => {
+  // Paper is PAPER whatever the theme on screen, and nothing but the theme's own rules could make it differ
+  test('a page looks the same on paper from both themes', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+    for (const path of ['/', '/works/lpd8-dmx-kit/', '/research/']) {
+      await page.goto(path);
+      await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important }' });
+      const looks = [];
+      for (const theme of ['light', 'dark']) {
+        await page.emulateMedia({ media: 'screen' });
+        await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+        await page.emulateMedia({ media: 'print' });
+        looks.push(
+          await page.evaluate(() => {
+            const read = ['color', 'backgroundColor', 'borderTopWidth', 'borderTopColor', 'borderBottomWidth', 'borderBottomColor', 'outlineColor', 'fill', 'stroke', 'colorScheme'];
+            return [document.documentElement, ...document.querySelectorAll('body, body *')].map((el) => {
+              const s = getComputedStyle(el);
+              return `${el.localName}.${el.getAttribute('class') ?? ''} ${read.map((name) => `${name}: ${s[name]}`).join('; ')}`;
+            });
+          }),
+        );
+      }
+      const differs = looks[0].flatMap((look, i) => (look === looks[1][i] ? [] : [`from PAPER ${look}\nfrom BLUEPRINT ${looks[1][i]}`]));
+      expect(differs.slice(0, 3), `${path}: a rule for the dark theme reaches paper. Put it inside \`@media not print\` in global.css`).toEqual([]);
+    }
+  });
+
+  test('the hero prints its drawing while the scene is running, without the canvas, the caption and the bead', async ({ page }) => {
+    await page.goto('/');
+    // The first pointer move starts the scene; the bead follows it
+    await page.mouse.move(300, 300);
+    await page.mouse.move(430, 390);
+    await expect(page.locator('[data-top-scene]')).toHaveClass(/is-live/, { timeout: 30_000 });
+    const drawing = page.locator('.top-scene__fallback');
+    await expect(drawing).toHaveCSS('opacity', '0');
+    await expect(page.locator('.yx-bead')).toBeAttached({ timeout: 15_000 });
+    await page.emulateMedia({ media: 'print' });
+    await expect(drawing).toHaveCSS('opacity', '1');
+    for (const live of ['.top-scene__canvas', '.top-scene__step', '.yx-bead']) await expect(page.locator(live)).toBeHidden();
+    // Back on screen the scene goes on where it was
+    await page.emulateMedia({ media: 'screen' });
+    await expect(drawing).toHaveCSS('opacity', '0');
+    await expect(page.locator('.top-scene__canvas')).toBeVisible();
+  });
+});

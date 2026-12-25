@@ -127,7 +127,8 @@
 
 /* Blueprint: the dark theme, and in both themes the colours of what lies on a dark band: a dot, a selection, a code
    span or a field put there finds all of them. .band-edge comes first: a test looks for the theme's selector
-   right before the brace. */
+   right before the brace. Not for print: paper takes PAPER from :root above, whatever the theme on screen, so
+   every rule for the dark theme belongs in here. */
 @media not print {
   .band-edge,
   :root[data-theme='dark'] {
@@ -162,6 +163,11 @@
   /* In the dark theme the band sinks a step below the page. Not in the shared block: bands in PAPER keep theirs */
   :root[data-theme='dark'] {
     --band: #060a1a;
+  }
+
+  /* That step is only 1.1:1, so a hairline marks where the band starts and ends */
+  :root[data-theme='dark'] .band-edge {
+    border-block: var(--rule-hair) solid var(--line);
   }
 }
 
@@ -764,11 +770,6 @@ html .prose[lang='ko'] > p {
   background-size: var(--grid-40) var(--grid-40);
 }
 
-/* Blueprint: the dark band is only 1.1:1 against the paper, so a hairline marks where it starts and ends */
-:root[data-theme='dark'] .band-edge {
-  border-block: var(--rule-hair) solid var(--line);
-}
-
 /* Icons: a 24px grid, a 1.5px stroke, square ends and corners */
 .icon {
   width: var(--icon-size);
@@ -1334,31 +1335,27 @@ html .prose[lang='ko'] > p {
   }
 }
 
-/* Printing: PAPER values from either theme, since browsers drop the background and keep the ink.
-   The blueprint band becomes paper too. */
+/* Printing: ink on paper. The dark theme is not for print (see its block at the top), so the tokens hold their
+   PAPER values here and no colour is typed. The band becomes paper too. */
 @media print {
-  :root,
-  :root[data-theme='dark'] {
-    --paper: #efece5;
-    --surface: #e4e0d6;
-    --panel: #dcd7cb;
-    --ink: #121211;
-    --muted: #5e5b54;
-    --line: #d2cdc1;
-    --pen: #1f3dff;
+  :root {
     --band: var(--paper);
     --band-ink: var(--ink);
     --band-muted: var(--muted);
     --band-pen: var(--pen);
-    --ramp-0: #1f3dff;
-    --ramp-1: #6e7fd6;
-    --ramp-2: #c9b9a0;
-    --ramp-3: #e0652e;
-    --ramp-4: #b0300a;
-    --grid-line: rgb(18 18 17 / 0.045);
-    --grid-line-panel: rgb(18 18 17 / 0.06);
-    --accent-soft: rgb(31 61 255 / 0.1);
-    color-scheme: light;
+  }
+
+  /* The running scene and the bead are painted in the colours of the theme on screen, and the canvas can come
+     out empty: print the drawing they stand in for */
+  .top-scene__canvas,
+  .top-scene__step,
+  .yx-bead {
+    display: none !important;
+  }
+
+  .top-scene__fallback {
+    opacity: 1 !important;
+    transition: none !important;
   }
 
   /* Nothing to click on paper */
