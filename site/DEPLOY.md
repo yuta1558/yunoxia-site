@@ -31,6 +31,7 @@ Cloudflare ダッシュボード → Workers & Pages → Create → Pages → Co
 B=https://<プロジェクト名>.pages.dev
 curl -sI $B/ | grep -i cache-control                       # max-age=0, must-revalidate
 curl -sI $B/nope | head -1                                  # 404
+curl -s $B/en/nope | grep -o '<html lang="[a-z]*"'         # <html lang="en"（英語の 404）
 curl -sI $B/about.html | grep -iE '^(HTTP|location)'        # 301 -> /about/
 curl -sI $B/links.html | grep -iE '^(HTTP|location)'        # 301 -> /about/
 curl -sI $B/log/p/ | grep -iE '^(HTTP|location)'            # 301 -> /log/
@@ -135,7 +136,7 @@ npx wrangler pages dev                         # http://localhost:8788/admin/
 
 `wrangler.toml`、`.dev.vars`、`.wrangler/` はコミットしない。
 
-Functions と `_redirects` の動き（前後リンク、リダイレクト、HEAD、下書き、URL のオリジン）は `npm run test:pages` で確かめる（先に `npm run build`）。一時フォルダーに `wrangler.toml.example` の写しと、マイグレーションと `tests/fixtures/posts.json`（公開 2 本と下書き 1 本）から作ったローカル D1 を置き、空いているポートで `wrangler pages dev` を立ててテストを流し、終わったら止めてフォルダーごと消す。`site/` にある自分の `wrangler.toml`、`.dev.vars`、`.wrangler/` は読まないし触らない。CI でも e2e のあとに走る。
+Functions と `_redirects` の動き（前後リンク、リダイレクト、HEAD、下書き、URL のオリジン）は `npm run test:pages` で確かめる（先に `npm run build`）。一時フォルダーに `wrangler.toml.example` の写しと、マイグレーションと `tests/fixtures/posts.json`（公開 4 本と下書き 1 本）から作ったローカル D1 を置き、空いているポートで `wrangler pages dev` を立ててテストを流し、終わったら止めてフォルダーごと消す。`site/` にある自分の `wrangler.toml`、`.dev.vars`、`.wrangler/` は読まないし触らない。CI でも e2e のあとに走る。
 
 上の手順で立てた自分のサーバーに対して流すなら `PAGES_URL=http://localhost:8788 npx playwright test tests/e2e/log.spec.mjs`（公開済みの記事が 1 本以上要る）。`PAGES_URL` がなければ該当のテストはスキップされる（`npm run test:e2e` だけでは走らない）。
 
