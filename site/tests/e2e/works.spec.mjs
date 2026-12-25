@@ -165,15 +165,17 @@ test('the group of a name is found by its class: without :has() the title and th
     ['/works/', 'a.card[href="/works/bltouch-troubleshooting/"] .title'],
   ];
   for (const [path, selector] of cases) {
-    for (const width of [390, 1280]) {
+    for (const width of [390, 500, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
       await page.evaluate(() => document.fonts.ready);
       const name = page.locator(selector);
       await expect(name.locator('> span > span'), `${path}: the name has a group of two phrases`).toHaveCount(2);
       const lines = await lineCount(name);
+      const whole = await groupWhole(name);
       await withoutHas();
       expect(await lineCount(name), `${path} at ${width}px: lines without :has()`).toBe(lines);
+      expect(await groupWhole(name), `${path} at ${width}px: the group in one piece, or not, as before`).toBe(whole);
     }
   }
 });
