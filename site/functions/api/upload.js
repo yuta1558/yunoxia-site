@@ -1,10 +1,10 @@
 // Image upload (R2).
 // POST /api/upload           multipart "file" (admin)
-// GET  /api/upload?key=...   serve an uploaded image (public)
+// GET  /api/upload?key=...   serve an uploaded image (public; HEAD answers the same without the body)
 //
 // SVG is not accepted: an SVG served from this origin can run script and reach the admin token.
 
-import { error, json } from '../_lib/http.js';
+import { error, headOf, json } from '../_lib/http.js';
 import { imageSize } from '../_lib/imagesize.js';
 import { KEY_RE } from '../_lib/posts.js';
 
@@ -62,6 +62,9 @@ export async function onRequestGet({ request, env }) {
     },
   });
 }
+
+// Without it a HEAD goes past this Function to the asset store, which answers 404
+export const onRequestHead = headOf(onRequestGet);
 
 export async function onRequestPost({ request, env }) {
   if (!env.IMAGES) return error('Image storage is not configured', 503);

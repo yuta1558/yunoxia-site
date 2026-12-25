@@ -149,6 +149,22 @@ test.describe('on a Pages dev server', () => {
     }
   });
 
+  // The server of test:pages has no bucket, so 503 is the answer of upload.js itself: the request passed the
+  // gate and found a handler for its method. With a picture: tests/unit/api-auth.test.mjs
+  test('under /api/, HEAD is public for an uploaded picture only', async ({ request }) => {
+    const picture = '/api/upload?key=blog%2F1-0123abcd-1600x900.webp';
+    const get = await request.get(picture);
+    const head = await request.head(picture);
+    expect(get.status()).not.toBe(401);
+    expect(head.status(), 'HEAD on a picture answers like GET (functions/api/_middleware.js, upload.js)').toBe(get.status());
+    expect(head.headers()['content-type']).toBe(get.headers()['content-type']);
+    if (get.status() !== 200) for (const res of [get, head]) expect(res.headers()['x-robots-tag']).toBe('noindex');
+    for (const path of ['/api/posts', '/api/posts?status=draft', '/api/auth/login', '/api/auth/verify', '/api/upload/']) {
+      expect((await request.head(path)).status(), `HEAD ${path}`).toBe(401);
+    }
+    expect((await request.get('/api/posts')).headers()['x-robots-tag']).toBe('noindex');
+  });
+
   // Pages answers a miss with the nearest 404.html up the tree; /log/p/ is answered by the post Function
   test('a missing URL under /en/ gets the English 404 page, any other the Japanese one', async ({ request }) => {
     const expected = {
