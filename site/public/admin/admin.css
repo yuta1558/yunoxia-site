@@ -150,6 +150,20 @@ button[aria-pressed='true'] {
   outline-offset: 2px;
 }
 
+/* Forced colours drop the ink fill, and the pressed filter would look like the others: the system's own pair */
+@media (forced-colors: active) {
+  button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  button[aria-pressed='true']:focus-visible {
+    outline-color: CanvasText;
+  }
+}
+
 /* Login */
 .login {
   min-height: 100vh;
@@ -330,9 +344,14 @@ button[aria-pressed='true'] {
   line-height: 1.4;
 }
 
-.format button:hover {
+.format button:enabled:hover {
   border-color: var(--line);
   background: var(--surface);
+}
+
+.format button:disabled {
+  border-color: transparent;
+  cursor: default;
 }
 
 .format.off {
