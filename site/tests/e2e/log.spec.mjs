@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
+import { pictureCard } from '../../functions/_lib/share.js';
 import { newestArchiveEntry, postEntry, withNextEntry } from '../../functions/_lib/pager.js';
 import { tocMarkup } from '../../src/lib/toc.mjs';
 
@@ -169,6 +170,41 @@ test.describe('on a Pages dev server', () => {
       expect(named(head), path).toEqual(named(get));
       expect((await head.body()).length, path).toBe(0);
     }
+  });
+
+  // The heads are read as served, never opened in a browser: the pictures of the fixture posts are not in a
+  // bucket (test:pages has none), and what a preview reads is the source anyway. tests/fixtures/posts.json
+  // holds one post of each kind.
+  test('a shared post: its bare title, and its own picture or the Log’s card, never a mix', async ({ request }) => {
+    const headOf = async (path) => {
+      const res = await request.get(path);
+      const html = (await res.text()).split('</head>')[0];
+      const text = (value) => value.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&#39;', "'").replaceAll('&amp;', '&');
+      const og = [...html.matchAll(/<meta property="(og:[^"]+)" content="([^"]*)"/g)].map((m) => [m[1], text(m[2])]);
+      const data = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]));
+      return { status: res.status(), title: text(/<title>([^<]*)</.exec(html)[1]), og: Object.fromEntries(og), card: og.filter(([name]) => name.startsWith('og:image')), posting: data.find((d) => d['@type'] === 'BlogPosting') };
+    };
+    const log = await headOf('/log/');
+    expect(log.card.map(([name]) => name)).toEqual(['og:image', 'og:image:width', 'og:image:height', 'og:image:type', 'og:image:alt']);
+
+    const { origin } = new URL(base);
+    const seen = { own: 0, small: 0, none: 0 };
+    for (const post of JSON.parse(readFileSync('tests/fixtures/posts.json', 'utf8')).filter((p) => p.status === 'published')) {
+      const path = `/log/p/${post.slug}/`;
+      const { status, title, og, card, posting } = await headOf(path);
+      // A server of your own need not hold the fixture posts; test:pages waits until it lists them all
+      test.skip(status === 404, `${path} is not in this server's database`);
+      expect(title, path).toBe(`${post.title} — yunoxia`);
+      expect(og['og:title'], `${path}: og:title repeats og:site_name (functions/log/p/[slug].js)`).toBe(post.title);
+      expect(og['og:site_name'], path).toBe('yunoxia');
+
+      const picture = post.featured_image && new URL(post.featured_image, origin).href;
+      expect(posting.image, `${path}: the structured data names the post's own picture, whatever its size`).toBe(picture || undefined);
+      const own = post.featured_image && pictureCard(post.featured_image, origin);
+      seen[own ? 'own' : picture ? 'small' : 'none']++;
+      expect(card, `${path}: the og:image tags describe one picture (cardTags in functions/_lib/share.js)`).toEqual(own ? Object.entries(own) : log.card);
+    }
+    expect(Object.values(seen).every(Boolean), `one fixture post of each kind: ${JSON.stringify(seen)}`).toBe(true);
   });
 
   // tests/fixtures/posts.json is what `npm run test:pages` puts into the local D1
