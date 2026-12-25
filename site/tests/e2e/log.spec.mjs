@@ -148,6 +148,29 @@ test.describe('on a Pages dev server', () => {
     }
   });
 
+  // Pages answers a miss with the nearest 404.html up the tree; /log/p/ is answered by the post Function
+  test('a missing URL under /en/ gets the English 404 page, any other the Japanese one', async ({ request }) => {
+    const expected = {
+      '/no-such-page/': 'ja', '/no-such-page': 'ja', '/works/no-such-work/': 'ja', '/log/no-such-entry/': 'ja', '/log/p/no-such-post/': 'ja',
+      '/ko/no-such-page/': 'ja', '/ko/works/no-such-work/': 'ja', '/EN/no-such-page/': 'ja', '/english/': 'ja',
+      '/en/no-such-page/': 'en', '/en/no-such-page': 'en', '/en/works/no-such-work/': 'en', '/en/log/no-such-entry/': 'en', '/en/a/b/c.html': 'en',
+    };
+    const framing = new Set(['date', 'content-length', 'transfer-encoding', 'connection', 'keep-alive']);
+    const named = (res) => Object.entries(res.headers()).filter(([name]) => !framing.has(name)).sort();
+    for (const [path, lang] of Object.entries(expected)) {
+      const get = await request.get(path, { maxRedirects: 0 });
+      const html = await get.text();
+      expect([get.status(), html.match(/<html lang="([^"]+)"/)?.[1]], `${path}: dist/en/404.html answers under /en/, dist/404.html elsewhere`).toEqual([404, lang]);
+      expect(html, path).toContain(lang === 'en' ? "isn't printed yet.</span></h1>" : 'まだ積まれていない。</span></h1>');
+      expect(html, path).toContain('<meta name="robots" content="noindex">');
+      expect(html, path).not.toMatch(/rel="canonical"|property="og:url"|hreflang="x-default"/);
+      const head = await request.head(path, { maxRedirects: 0 });
+      expect(head.status(), path).toBe(404);
+      expect(named(head), path).toEqual(named(get));
+      expect((await head.body()).length, path).toBe(0);
+    }
+  });
+
   // tests/fixtures/posts.json is what `npm run test:pages` puts into the local D1
   test('a draft is served nowhere', async ({ request }) => {
     const drafts = JSON.parse(readFileSync('tests/fixtures/posts.json', 'utf8')).filter((p) => p.status === 'draft');

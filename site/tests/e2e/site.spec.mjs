@@ -3,6 +3,13 @@ import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { FORBIDDEN } from '../../scripts/forbidden.mjs';
 
+// The two pages of a missing URL, under the addresses astro preview gives them. They are in no sitemap, so
+// the checks every page gets are run on them by name.
+const MISSING = [
+  ['/404.html', 'ja', 'この層は、まだ積まれていない。', 'まだ積まれていない層。ページが移動したか、URL が違います。作ったものの一覧から探せます。'],
+  ['/en/404.html', 'en', "This layer isn't printed yet.", "A layer that isn't printed yet. The page has moved, or the URL is wrong. Start from the list of works."],
+];
+
 const langOfPath = (path) => (path.startsWith('/en/') ? 'en' : path.startsWith('/ko/') ? 'ko' : 'ja');
 
 // Every page listed in the built sitemap(s)
@@ -29,7 +36,7 @@ for (const path of routes) {
 }
 
 test('no page contains the owner’s real name, employer or location', async ({ request }) => {
-  for (const path of [...routes, '/rss.xml', '/updates.json']) {
+  for (const path of [...routes, ...MISSING.map(([path]) => path), '/rss.xml', '/updates.json']) {
     const body = await (await request.get(path)).text();
     for (const word of FORBIDDEN) expect(body.includes(word), `${path} must not contain a forbidden string`).toBe(false);
   }
@@ -83,11 +90,64 @@ test('unknown paths show the 404 page', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('この層は、まだ積まれていない。');
 });
 
-test('/en/ unknown paths show the 404 page', async ({ page }) => {
-  const res = await page.goto('/en/no-such-page/');
+// astro preview answers every miss with dist/404.html. On Pages a miss under /en/ gets dist/en/404.html
+// (log.spec.mjs, "on a Pages dev server"), so the unknown path asked for here is a Korean one.
+test('/ko/ unknown paths show the Japanese 404 page', async ({ page }) => {
+  const res = await page.goto('/ko/no-such-page/');
   expect(res?.status()).toBe(404);
-  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await expect(page.locator('h1')).toHaveText('この層は、まだ積まれていない。');
 });
+
+test('the English 404 page is built where Pages looks for it', () => {
+  expect(existsSync('dist/en/404.html'), 'no dist/en/404.html: misses under /en/ get the Japanese page (the hook english-404 in astro.config.mjs)').toBe(true);
+  expect(existsSync('dist/en/404'), 'dist/en/404/ makes /en/404/ a page that answers 200: the hook english-404 in astro.config.mjs should have moved it').toBe(false);
+});
+
+test('no sitemap lists a 404 page', () => {
+  for (const file of readdirSync('dist').filter((f) => /^sitemap.*\.xml$/.test(f))) {
+    const urls = [...readFileSync(`dist/${file}`, 'utf8').matchAll(/https?:[^<"]+/g)].map((m) => m[0]);
+    expect(urls.length, file).toBeGreaterThan(0);
+    expect(urls.filter((u) => /\/404(\.html)?\/?$/.test(u)), `${file}: keep every locale with a 404 page in sitemap({ i18n: { locales } }) in astro.config.mjs`).toEqual([]);
+  }
+});
+
+for (const [path, lang, headline, description] of MISSING) {
+  test(`${path}: loads cleanly, and claims no address of its own`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(path);
+    await expect(page).toHaveTitle('404 — yunoxia');
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.locator('h1')).toHaveText(headline);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    const claims = 'link[rel="canonical"], meta[property="og:url"], link[rel="alternate"][hreflang], meta[property="og:locale:alternate"]';
+    await expect(page.locator(claims)).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(errors).toEqual([]);
+  });
+
+  test(`${path}: every link leads to a real page`, async ({ page, request }) => {
+    await page.goto(path);
+    const links = await page.locator('a[href^="/"]').evaluateAll((els) => [...new Set(els.map((a) => a.getAttribute('href')))]);
+    // At least the header's and the footer's, both buttons and the other language's top page
+    for (const href of lang === 'en' ? ['/en/', '/en/works/', '/'] : ['/', '/works/', '/en/']) expect(links).toContain(href);
+    for (const href of links) {
+      expect(href).not.toMatch(/\/404/);
+      expect((await request.get(href)).status(), href).toBe(200);
+    }
+  });
+
+  for (const width of [320, 390]) {
+    test(`${path}: no horizontal overflow at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+}
 
 // Head metadata of every sitemap page. Canonical and hreflang URLs carry the production origin, so paths are compared.
 const pathOf = (href) => new URL(href).pathname;
