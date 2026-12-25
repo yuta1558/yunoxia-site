@@ -38,17 +38,19 @@ test('the title is the source of the seams: a space exactly where the title has 
 test('parts that do not spell the title are refused, and the message says where', () => {
   const cases = [
     ['LPD8 DMX Kit', ['LPD8', 'DMX'], /goes on after the last part: "Kit"/],
-    ['LPD8 DMX Kit', ['LPD8', 'Kit'], /part 2 "Kit" does not follow "LPD8": the title goes on with "DMX Kit"/],
-    ['LPD8 DMX Kit', ['DMX Kit', 'LPD8'], /part 1 "DMX Kit" does not follow the start of the title/],
-    ['LPD8 DMX Kit', ['LPD8', 'DMX Kit', 'v2'], /part 3 "v2" does not follow "LPD8 DMX Kit": the title ends there/],
-    ['3Dプリンタ', ['3D', ['プリ', 'ンター']], /part 3 "ンター" does not follow/],
+    ['LPD8 DMX Kit', ['LPD8', 'Kit'], /phrase 2 "Kit" does not follow "LPD8": the title goes on with "DMX Kit"/],
+    ['LPD8 DMX Kit', ['DMX Kit', 'LPD8'], /phrase 1 "DMX Kit" does not follow the start of the title/],
+    ['LPD8 DMX Kit', ['LPD8', 'DMX Kit', 'v2'], /phrase 3 "v2" does not follow "LPD8 DMX Kit": the title ends there/],
+    // Phrases are counted with groups opened: the list has two parts, the third phrase is at fault
+    ['3Dプリンタ', ['3D', ['プリ', 'ンター']], /phrase 3 "ンター" does not follow "3Dプリ": the title goes on with "ンタ"/],
     // White space inside a part has to be the title's
-    ['3D 프린터', ['3D프린터', '(자작)'], /part 1/],
+    ['3D 프린터', ['3D프린터', '(자작)'], /phrase 1/],
   ];
   for (const [title, phrases, expected] of cases) {
     const problem = phrasesProblem(title, phrases);
     assert.match(problem, expected, title);
-    // The rule as built, in every message
+    // The rule as built, in every message; "part" is the word for an entry of the list, never for a number
+    assert.doesNotMatch(problem, /part \d/);
     assert.match(problem, /^phrases must spell the title: its parts in order, with nothing between two parts but the white space the title has there/);
     assert.throws(() => joinPhrases(phrases, 'ja', title), expected);
   }

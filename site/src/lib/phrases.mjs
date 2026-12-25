@@ -36,8 +36,10 @@ const leaves = (parts) => parts.flat().map((p) => String(p).trim());
 const quote = (s) => JSON.stringify(s);
 
 /**
- * Reads the parts off the title. `{ seams }` holds what the title has between each part and the
- * next (white space or ''); `{ error }` says which part does not follow, when they do not spell it.
+ * Reads the parts off the title. `{ seams }` holds what the title has between each phrase and the
+ * next (white space or ''); `{ error }` says which phrase does not follow, when they do not spell it.
+ * Phrases are counted with groups opened ("phrase 3" may stand in the second part of the list), so
+ * the message calls them phrases and never numbers a part.
  */
 export function titleSeams(title, parts) {
   const text = String(title ?? '').trim();
@@ -48,7 +50,7 @@ export function titleSeams(title, parts) {
     const rest = text.slice(at + gap.length);
     if (!leaf || !rest.startsWith(leaf)) {
       const after = at === 0 ? 'the start of the title' : quote(text.slice(0, at));
-      return { error: `part ${i + 1} ${quote(leaf)} does not follow ${after}: the title ${rest ? `goes on with ${quote(rest)}` : 'ends there'}` };
+      return { error: `phrase ${i + 1} ${quote(leaf)} does not follow ${after}: the title ${rest ? `goes on with ${quote(rest)}` : 'ends there'}` };
     }
     if (i > 0) seams.push(gap);
     at += gap.length + leaf.length;
