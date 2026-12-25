@@ -1,5 +1,6 @@
 // Reading pages: long tokens, tables, print, forced colours, what About claims (its links, HevORT-lite, the Korean
-// page), the English HevORT-lite build class, and the 404 page (its English line, the languages of its labels).
+// page), the English HevORT-lite build class, and the two 404 pages (the English line of the Japanese one, the
+// languages of its labels, the words, links and fonts of the English one).
 import { readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -189,8 +190,9 @@ test('the English HevORT-lite page gives the build class as a side length, on on
   expect(lines).toBe(1);
 });
 
-test('the 404 page has a way back in English', async ({ page }) => {
-  const res = await page.goto('/en/no-such-page/');
+test('the Japanese 404 page has a way back in English', async ({ page }) => {
+  // Misses at the root and under /ko/ get it; those under /en/ have a page of their own (below)
+  const res = await page.goto('/ko/no-such-page/');
   expect(res?.status()).toBe(404);
   const line = page.locator('main p.missing__en[lang="en"]');
   await expect(line).toContainText("This layer isn't printed yet.");
@@ -242,27 +244,57 @@ for (const width of [320, 390, 1280]) {
 }
 
 for (const theme of ['light', 'dark']) {
-  test(`the muted English line of the 404 page keeps 4.5:1 in the ${theme} theme`, async ({ page }) => {
-    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
-    await page.goto('/no-such-page/');
-    const ratio = await page.locator('.missing__en').evaluate((el) => {
-      const rgb = (c) => c.match(/[\d.]+/g).map(Number);
-      const lum = ([r, g, b]) => {
-        const [R, G, B] = [r, g, b].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-        return 0.2126 * R + 0.7152 * G + 0.0722 * B;
-      };
-      // The ground is the first painted background above the line
-      let ground = el;
-      while (ground && rgb(getComputedStyle(ground).backgroundColor)[3] === 0) ground = ground.parentElement;
-      const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(rgb(getComputedStyle(ground ?? document.documentElement).backgroundColor))];
-      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  for (const path of ['/404.html', '/en/404.html']) {
+    test(`${path}: every line and button keeps 4.5:1 in the ${theme} theme`, async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+      await page.goto(path);
+      const ratios = await page.locator('.missing__copy').evaluate((copy) => {
+        const rgb = (c) => c.match(/[\d.]+/g).map(Number);
+        const lum = ([r, g, b]) => {
+          const [R, G, B] = [r, g, b].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+        };
+        const ratio = (el) => {
+          // The ground is the first painted background, from the element itself up
+          let ground = el;
+          while (ground && rgb(getComputedStyle(ground).backgroundColor)[3] === 0) ground = ground.parentElement;
+          const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(rgb(getComputedStyle(ground ?? document.documentElement).backgroundColor))];
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        };
+        return [...copy.querySelectorAll('.eyebrow, h1, .missing__text, .btn, .missing__en, .missing__en a')].map((el) => [el.textContent, ratio(el)]);
+      });
+      // Eyebrow, h1, text and two buttons; the Japanese page also has its English line with two links
+      expect(ratios).toHaveLength(path === '/en/404.html' ? 5 : 8);
+      for (const [text, ratio] of ratios) expect(ratio, text).toBeGreaterThanOrEqual(4.5);
     });
-    expect(ratio).toBeGreaterThanOrEqual(4.5);
-  });
+  }
 }
 
+test('the English 404 page speaks English and leads to the English pages', async ({ page }) => {
+  const fonts = [];
+  page.on('request', (r) => /\.woff2?(\?|$)/.test(r.url()) && fonts.push(new URL(r.url()).pathname));
+  await page.goto('/en/404.html');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('.missing .eyebrow')).toHaveText('Error 404 · Page not found');
+  await expect(page.locator('.missing h1 > span')).toHaveText(['This layer', "isn't printed yet."]);
+  await expect(page.locator('.missing__text')).toHaveText('The page has moved, or the URL is wrong. Start from the list of works.');
+  await expect(page.locator('.missing').getByRole('link', { name: 'Back to the top' })).toHaveAttribute('href', '/en/');
+  await expect(page.locator('.missing').getByRole('link', { name: 'See the work' })).toHaveAttribute('href', '/en/works/');
+  // No Japanese version of a page that has no address: both language links lead to the Japanese top page and say so
+  for (const link of [page.locator('.site-header .lang'), page.locator('.foot-controls .seg').first().locator('a')]) {
+    await expect(link).toHaveAttribute('href', '/');
+    await expect(link).toHaveAttribute('hreflang', 'ja');
+    await expect(link).toHaveText('JA — 日本語のトップページ');
+  }
+  // As on every English page nothing is preloaded. No character needs a Japanese slice of Zen Kaku (the numbered
+  // files); its Latin slice is what .btn is set in, on every page with a button.
+  await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(0);
+  expect(fonts.length).toBeGreaterThan(0);
+  expect(fonts.filter((f) => /zen-kaku-gothic-new-\d/.test(f)), 'the English 404 page shows a character that only a Japanese slice of Zen Kaku holds').toEqual([]);
+});
+
 // English labels on a Japanese page say so (WCAG 3.1.2), as the state tag and the step labels of a Work do
-test('the labels of the 404 page that are English are marked as English', async ({ page }) => {
+test('the labels of the Japanese 404 page that are English are marked as English', async ({ page }) => {
   await page.goto('/no-such-page/');
   expect(await page.locator('html').getAttribute('lang')).toBe('ja');
   const label = page.locator('.missing .eyebrow');

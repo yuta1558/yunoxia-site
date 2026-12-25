@@ -7,10 +7,12 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PAGE_HEADS } from '../src/lib/page-heads.mjs';
 
 const PKG = 'node_modules/@fontsource/zen-kaku-gothic-new';
 const OUT = 'src/styles/fonts.generated.css';
-const TOP_H1 = '分解して、理解して、作り替える。';
+// The one heavy text: the Japanese motto (the English one is set in Geist, a variable font: its file holds every weight)
+const TOP_H1 = PAGE_HEADS['/'].head.join('');
 
 const walk = (dir) =>
   readdirSync(dir).flatMap((f) => {
@@ -18,8 +20,11 @@ const walk = (dir) =>
     return statSync(p).isDirectory() ? walk(p) : [p];
   });
 
+// Text lives in these files. Of the .mjs helpers only page-heads.mjs is read: the headlines of the fixed pages
+// are typed there and nowhere else. The others stay out: the bounds of their regular expressions would count
+// as text, and the few words they print (states, sections) also stand in a file that is read.
 const used = new Set();
-for (const file of walk('src').filter((f) => /\.(astro|md|mdx|ts|json)$/.test(f) && !f.endsWith('.generated.css'))) {
+for (const file of walk('src').filter((f) => /\.(astro|md|mdx|ts|json)$|[\\/]page-heads\.mjs$/.test(f) && !f.endsWith('.generated.css'))) {
   for (const ch of readFileSync(file, 'utf8')) used.add(ch.codePointAt(0));
 }
 

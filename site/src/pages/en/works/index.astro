@@ -2,14 +2,16 @@
 import { getCollection } from 'astro:content';
 import Base from '../../../layouts/Base.astro';
 import WorkCards from '../../../components/WorkCards.astro';
+import { PAGE_HEADS } from '../../../lib/page-heads.mjs';
 
+const { title, head } = PAGE_HEADS['/en/works/'];
 const works = (await getCollection('worksEn')).sort((a, b) => +b.data.updated - +a.data.updated);
 ---
 
-<Base title="Works" description="Things I took apart, understood and remade, including work in progress.">
+<Base title={title} description="Things I took apart, understood and remade, including work in progress.">
   <section class="wrap page">
     <p class="eyebrow">Works</p>
-    <h1 class="page-title">Made, and in the making.</h1>
+    <h1 class="page-title">{head}</h1>
     <p class="intro">Each one is written in the same order: take it apart, understand it, remake it. Work in progress shows where it stands now. The research is under <a href="/en/research/">Research</a>, and notes on work in progress are in the <a href="/log/" hreflang="ja">Log</a> (in Japanese).</p>
     <WorkCards works={works} lang="en" />
   </section>

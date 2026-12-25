@@ -8,6 +8,7 @@ import { newestArchiveEntry, pagerMarkup, postEntry } from '../../_lib/pager.js'
 import { getNeighbours, getPublishedBySlug } from '../../_lib/posts.js';
 import { fontLinks } from '../../_lib/fonts.js';
 import { fetchAsset, formatDate, withHtmlHeaders } from '../../_lib/shell.js';
+import { cardTags, pictureCard } from '../../_lib/share.js';
 import { siteOrigin } from '../../_lib/site.js';
 import { withFullStop } from '../../../src/lib/headline.mjs';
 import { numberHeadings, tocMarkup } from '../../../src/lib/toc.mjs';
@@ -49,7 +50,6 @@ export async function onRequestGet(context) {
 
   const origin = siteOrigin(context.request.url);
   const canonical = `${origin}/log/p/${post.slug}/`;
-  const title = `${post.title} — yunoxia`;
   const description = postDescription(post) || post.title;
   const tags = post.tags.length ? `<span>${post.tags.map(escapeHtml).join(' · ')}</span>` : '';
   const size = post.featured_image ? sizeFromKey(post.featured_image) : null;
@@ -87,13 +87,15 @@ export async function onRequestGet(context) {
       ${pager}
     </article>`;
 
-  const ogImage = post.featured_image ? new URL(post.featured_image, origin).href : undefined;
+  // The structured data names the post's own picture whatever its size; the link preview only one made for it
+  const picture = post.featured_image ? new URL(post.featured_image, origin).href : undefined;
+  const card = pictureCard(post.featured_image, origin);
   const structured = [
     blogPosting({
       title: post.title,
       date: post.published_at,
       modified: post.updated_at,
-      image: ogImage,
+      image: picture,
       url: canonical,
       description: postDescription(post),
     }),
@@ -105,17 +107,15 @@ export async function onRequestGet(context) {
   const setAttr = (attr, value) => ({ element: (el) => el.setAttribute(attr, value) });
 
   const rewritten = new HTMLRewriter()
-    .on('title', { element: (el) => el.setInnerContent(title) })
+    .on('title', { element: (el) => el.setInnerContent(`${post.title} — yunoxia`) })
     .on('meta[name="description"]', setAttr('content', description))
-    .on('meta[property="og:title"]', setAttr('content', title))
+    // Without the site's name, which og:site_name gives (as in Base.astro)
+    .on('meta[property="og:title"]', setAttr('content', post.title))
     .on('meta[property="og:description"]', setAttr('content', description))
     .on('meta[property="og:url"]', setAttr('content', canonical))
     .on('meta[property="og:type"]', setAttr('content', 'article'))
     .on('link[rel="canonical"]', setAttr('href', canonical))
-    .on('meta[property="og:image"]', ogImage ? setAttr('content', ogImage) : {})
-    // The shell's width/height describe its own image: use the featured image's size, or drop them
-    .on('meta[property="og:image:width"]', post.featured_image ? (size ? setAttr('content', String(size.width)) : { element: (el) => el.remove() }) : {})
-    .on('meta[property="og:image:height"]', post.featured_image ? (size ? setAttr('content', String(size.height)) : { element: (el) => el.remove() }) : {})
+    .on('meta[property^="og:image"]', cardTags(card))
     // The Log shell has no hreflang alternates for posts; drop any it carries
     .on('link[rel="alternate"][hreflang]', { element: (el) => el.remove() })
     .on('head', { element: (el) => el.append(structured, { html: true }) })

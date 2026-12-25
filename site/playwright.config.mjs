@@ -5,6 +5,10 @@ import { defineConfig } from '@playwright/test';
 const PORT = Number(process.env.E2E_PORT) || 4399;
 // Prefer the Chromium Playwright manages; CHROMIUM_PATH overrides it (e.g. a preinstalled browser).
 const executablePath = process.env.CHROMIUM_PATH || undefined;
+// CI's browser (the headless shell Playwright manages) hints glyphs, so text is a little wider there than in
+// a browser that keeps fractional widths: 2.3 px on a label of 17 letters. E2E_HINTING=full asks a headless
+// shell (CHROMIUM_PATH) for the same; the full browser ignores the switch.
+const hinting = process.env.E2E_HINTING ? [`--font-render-hinting=${process.env.E2E_HINTING}`] : [];
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -25,12 +29,12 @@ export default defineConfig({
     {
       name: 'default',
       testIgnore: /no-webgl\.spec/,
-      use: { launchOptions: { executablePath, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } },
+      use: { launchOptions: { executablePath, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...hinting] } },
     },
     {
       name: 'no-webgl',
       testMatch: /no-webgl\.spec/,
-      use: { launchOptions: { executablePath, args: ['--disable-webgl', '--disable-webgl2'] } },
+      use: { launchOptions: { executablePath, args: ['--disable-webgl', '--disable-webgl2', ...hinting] } },
     },
   ],
 });

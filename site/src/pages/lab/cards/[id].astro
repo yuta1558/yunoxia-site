@@ -1,0 +1,286 @@
+---
+// A share card as a page: 1200 × 630, drawn with the site's own tokens, fonts and drawings. The title block
+// of the page it stands for: the sheet strip, the page's h1, the wordmark; beside it the page's own picture,
+// where it has one. scripts/cards.mjs takes a screenshot of each one from the built site.
+// Not a page of the set: no header or footer, noindex, kept out of the sitemap with the rest of /lab/.
+//
+// The site's CSS comes in by importing the layout. Importing global.css here instead would make Vite split the
+// one stylesheet of every page in two. No class name with `__` either: scripts/font-subsets.mjs reads it as bold.
+import '../../../layouts/Base.astro';
+import WorkArt from '../../../components/WorkArt.astro';
+import { contour } from '../../../components/toolpath';
+import { sectionOf } from '../../../lib/sheet.mjs';
+import { koFont } from '../../../styles/fonts.generated.json';
+import { type Card, cardPages } from './_cards';
+
+export async function getStaticPaths() {
+  return (await cardPages()).map((card) => ({ params: { id: card.id }, props: { card } }));
+}
+
+const { card } = Astro.props as { card: Card };
+const { figure } = card;
+const top = figure === 'toolpath';
+const cover = figure && figure !== 'toolpath' ? figure.cover : undefined;
+// Research stands on the band, on its page and here: BLUEPRINT's paper is the band's colour
+const band = sectionOf(card.page)?.id === 'research';
+// The sizes the headline may take, largest first, and the lines it may fill
+const sizes = top ? [86, 78, 70] : figure ? [84, 76, 68, 60, 52] : [108, 96, 84, 72, 62, 54];
+const lines = figure && !top ? 4 : 3;
+const layers = 24;
+---
+
+<!doctype html>
+<html lang={card.lang} data-theme={band ? 'dark' : undefined}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1200" />
+    <meta name="robots" content="noindex" />
+    <title>{`Card: ${card.page}`}</title>
+    {card.lang === 'ko' && koFont && <link rel="stylesheet" href={koFont} />}
+    <style is:inline>
+      /* A still picture. Under reduced motion global.css gives every element a 0.01ms transition of all
+         properties, and a size set by the script below would then read back as the size before it. */
+      .card,
+      .card * {
+        transition: none !important;
+        animation: none !important;
+      }
+
+      .card {
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        display: grid;
+        grid-template: 630px / 1fr;
+        background-color: var(--paper);
+        background-image:
+          linear-gradient(var(--grid-line) 2px, transparent 2px),
+          linear-gradient(90deg, var(--grid-line) 2px, transparent 2px);
+        background-size: 80px 80px;
+        background-position: -1px -1px;
+      }
+
+      .card.card-figured {
+        grid-template-columns: 568px 1fr;
+        background-image: none;
+      }
+
+      .card-fig {
+        position: relative;
+        margin: 40px 0 40px 40px;
+        padding: 40px;
+        display: grid;
+        place-items: center;
+        background-size: 80px 80px;
+      }
+
+      /* A photo fills the panel */
+      .card-cover {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .card .card-fig svg {
+        width: 100%;
+        height: auto;
+        max-height: none;
+      }
+
+      /* Lines of 2px: the card is seen at a third to a half of its size. The class of the svg is named so
+         that these win over WorkArt's own rules. */
+      .card .card-fig svg:is(.art, .toolpath) :is(path, rect, circle, line) {
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 2;
+        vector-effect: non-scaling-stroke;
+      }
+
+      .card .card-fig svg.art :is(.dim, .dash) {
+        stroke: var(--muted);
+      }
+
+      .card .card-fig svg.art :is(.pen, .on-line, .beam),
+      .card .card-fig svg.toolpath .dim {
+        stroke: var(--pen);
+      }
+
+      .card .card-fig svg.art .on {
+        fill: var(--pen);
+        stroke: var(--pen);
+      }
+
+      .card .card-fig svg.toolpath .new {
+        stroke: var(--pen);
+        stroke-width: 3;
+      }
+
+      .card-fig .toolpath text {
+        font-family: var(--font-mono);
+        font-size: 22px;
+        letter-spacing: 0.06em;
+        fill: var(--pen);
+      }
+
+      .card-fig .art text {
+        display: none;
+      }
+
+      .card-copy {
+        min-width: 0;
+        min-height: 0;
+        padding: 52px 64px 48px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .card-figured .card-copy {
+        padding: 52px 56px 48px 48px;
+      }
+
+      .card .meta {
+        font-size: 24px;
+        line-height: 1.4;
+        white-space: nowrap;
+      }
+
+      .card-strip {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        padding-block: 12px;
+        border-top: 3px solid var(--ink);
+        border-bottom: 2px solid var(--line);
+      }
+
+      .card-head {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      /* The page's h1 at the scale of the card: light, tight, broken between phrases */
+      .card-title {
+        font-family: var(--font-sans);
+        font-weight: 300;
+        line-height: 1.12;
+        letter-spacing: -0.045em;
+        text-wrap: balance;
+        word-break: auto-phrase;
+      }
+
+      html[lang='en'] .card-title {
+        word-break: normal;
+      }
+
+      html[lang='ko'] .card-title {
+        line-height: 1.18;
+        letter-spacing: -0.03em;
+        word-break: keep-all;
+      }
+
+      /* The served Zen Kaku sets a full-width bracket one em wide: it hangs, so that its line starts flush */
+      .card-title .hang {
+        margin-left: -0.5em;
+      }
+
+      /* The motto is the one heavy headline, its last line in pen */
+      .card-title.card-motto {
+        font-weight: 700;
+        line-height: 1.08;
+        letter-spacing: -0.04em;
+      }
+
+      .card-motto > span:last-child {
+        color: var(--pen);
+      }
+
+      .card-foot {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+      }
+
+      /* The wordmark, as .brand and its word in Base.astro */
+      .card-brand {
+        font-family: 'Geist Variable', system-ui, sans-serif;
+        font-weight: 800;
+        font-size: 44px;
+        line-height: 1;
+        letter-spacing: -0.05em;
+        -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 0.1034em, transparent 0.1034em 0.1422em);
+        mask-image: repeating-linear-gradient(to bottom, #000 0 0.1034em, transparent 0.1034em 0.1422em);
+      }
+    </style>
+  </head>
+  <body class:list={['card', { 'card-figured': figure }]} data-card-page={card.page} data-card-alt={card.alt}>
+    {figure && (
+      <div class="card-fig grid-panel">
+        {figure === 'toolpath' ? (
+          <svg class="toolpath" viewBox="40 60 560 320" aria-hidden="true">
+            {Array.from({ length: layers }, (_, i) => (
+              <path d={contour(i, 300, 360, 12, 190)} class={i >= layers - 3 ? 'new' : undefined} style={`opacity:${(0.2 + (i / layers) * 0.8).toFixed(3)}`} />
+            ))}
+            <line x1="560" y1="84" x2="560" y2="360" class="dim" />
+            <line x1="552" y1="84" x2="568" y2="84" class="dim" />
+            <line x1="552" y1="360" x2="568" y2="360" class="dim" />
+            <text transform="translate(592 222) rotate(-90)" text-anchor="middle">{layers} layers × 0.20 mm</text>
+          </svg>
+        ) : cover ? (
+          <img class="card-cover" src={cover} alt={figure.coverAlt ?? ''} />
+        ) : (
+          <WorkArt id={figure.work} />
+        )}
+      </div>
+    )}
+    <div class="card-copy">
+      <p class="card-strip meta"><span>{card.sheet}</span>{card.date && <span>{card.date}</span>}</p>
+      <div class="card-head">
+        <p class:list={['card-title', 'phrases', { 'card-motto': top }]} data-sizes={sizes.join()} data-lines={lines}>
+          {card.phrases.map((p) => <>{p.before}<span class:list={{ hang: /^[（「]/.test(p.text) }}>{p.text}</span></>)}
+        </p>
+      </div>
+      <p class="card-foot"><span class="meta">yunoxia.one</span><span class="card-brand">yunoxia</span></p>
+    </div>
+    <script is:inline>
+      // Gives the headline the largest of its sizes at which it keeps to its lines and its box, measured with
+      // the web fonts in. document.fonts.ready is no proof of that: it is resolved already while no load has
+      // started. So the faces of every text are asked for by name first.
+      (async () => {
+        const texts = [...document.querySelectorAll('.card *')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
+        await Promise.all(
+          texts.flatMap((el) => {
+            const { fontFamily, fontWeight } = getComputedStyle(el);
+            return fontFamily.split(',').map((family) => document.fonts.load(`${fontWeight} 20px ${family.trim()}`, el.textContent).catch(() => {}));
+          }),
+        );
+        const title = document.querySelector('.card-title');
+        const fits = (size) => {
+          const { fontSize, lineHeight } = getComputedStyle(title);
+          const { height } = title.getBoundingClientRect();
+          const box = title.parentElement;
+          const right = box.getBoundingClientRect().right + 1;
+          return (
+            fontSize === `${size}px` &&
+            Math.round(height / parseFloat(lineHeight)) <= Number(title.dataset.lines) &&
+            height <= box.clientHeight &&
+            [...title.children].every((span) => span.getBoundingClientRect().right <= right)
+          );
+        };
+        const sizes = title.dataset.sizes.split(',').map(Number);
+        const used = sizes.find((size) => {
+          title.style.fontSize = `${size}px`;
+          return fits(size);
+        });
+        // Asked again by scripts/cards.mjs two frames later: a size that is still on its way there (a
+        // transition) reads as the one before it, and passes here
+        window.cardFits = () => used !== undefined && fits(used);
+        document.body.dataset.ready = '';
+      })();
+    </script>
+  </body>
+</html>

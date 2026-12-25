@@ -11,6 +11,8 @@ export function webSite({ url, lang, description }) {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: 'yunoxia',
+    // The second choice for the site name in search results
+    alternateName: 'yunoxia.one',
     url: String(url),
     inLanguage: lang,
     description,

@@ -1,11 +1,14 @@
 ---
 import Base from '../../layouts/Base.astro';
+import { PAGE_HEADS } from '../../lib/page-heads.mjs';
+
+const { title, head } = PAGE_HEADS['/en/about/'];
 ---
 
-<Base title="About" description="About Yu, who takes things apart, understands them and remakes them. Centred on 3D printing: what I do, how I work, languages, the name, contact.">
+<Base title={title} description="About Yu, who takes things apart, understands them and remakes them. Centred on 3D printing: what I do, how I work, languages, the name, contact.">
   <article class="wrap page">
     <p class="eyebrow">About</p>
-    <h1 class="page-title">Yu.</h1>
+    <h1 class="page-title">{head}</h1>
     <div class="prose">
       <p class="lede">I take apart off-the-shelf products and existing systems, work out how they behave, and remake them for what I need. Where I dig deepest is industrial 3D printing.</p>
       <p>

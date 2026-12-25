@@ -295,7 +295,9 @@
     $('tab-preview').tabIndex = preview ? 0 : -1;
     $('pane-write').hidden = preview;
     $('pane-preview').hidden = !preview;
+    // Nothing to format in the preview: the buttons are dimmed there, and really off
     document.querySelector('.format').classList.toggle('off', preview);
+    document.querySelectorAll('.format button').forEach((b) => (b.disabled = preview));
     if (preview) refreshPreview();
   }
 
@@ -346,15 +348,12 @@
       dirty = true;
     });
 
-    // Toolbar: keep the editor's selection on click, and write into the editor even from the preview tab
+    // Toolbar: keep the editor's selection on click
     document.querySelectorAll('.format button').forEach((button) => {
       button.addEventListener('mousedown', (event) => event.preventDefault());
     });
     document.querySelectorAll('[data-cmd]').forEach((button) => {
-      button.addEventListener('click', () => {
-        showTab('write');
-        body.command(button.dataset.cmd);
-      });
+      button.addEventListener('click', () => body.command(button.dataset.cmd));
     });
     $('tab-write').addEventListener('click', () => {
       showTab('write');
@@ -393,7 +392,6 @@
     });
 
     $('insert-image').addEventListener('click', () => {
-      showTab('write');
       fileTarget = 'content';
       $('file').click();
     });

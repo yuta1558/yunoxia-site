@@ -8,6 +8,7 @@ import '../styles/global.css';
 import Bead from '../bead/Bead.astro';
 import { LANGS, basePath, currentLabel, jaMarked, langOf, localPath, topLabel, ui, versionLabel, versionsOf } from '../i18n/ui';
 import { koFont } from '../styles/fonts.generated.json';
+import { shareCard } from '../lib/cards.mjs';
 import { jsonLdString, webSite } from '../lib/jsonld.mjs';
 import { NAV_SECTIONS, sectionOf, sheetOf } from '../lib/sheet.mjs';
 
@@ -43,8 +44,12 @@ const {
 
 const siteName = 'yunoxia';
 const fullTitle = title ? `${title} — ${siteName}` : `${siteName} — ${t.siteTagline}`;
+// A link preview shows og:site_name beside og:title, so the name is not repeated there (the top pages, whose
+// title is the name, keep it). The post Function writes og:title the same way.
+const shareTitle = title || fullTitle;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const ogImage = new URL('/assets/ogp-v3.png', Astro.site);
+// The page's share card: made by scripts/cards.mjs, never by hand
+const card = shareCard(Astro.url.pathname, lang);
 // The browser's bars (theme-color) take the --paper of each theme in global.css; a unit test compares
 // them (tests/unit/theme-color.test.mjs). Typed here and nowhere else: each meta also keeps its own value
 // in data-paper, and the head and footer scripts, which rewrite `content`, read the values from there.
@@ -53,10 +58,12 @@ const paper = { light: '#efece5', dark: '#0d1430' };
 // The page in its other languages: hreflang alternates, og:locale, the header link and the footer switch
 const versions = versionsOf(Astro.url.pathname);
 const others = LANGS.filter((l) => l !== lang && versions[l]);
+// x-default is for readers of every other language: the English page, where there is one
+const fallback = versions.en ?? versions.ja;
 const alternates = others.length
   ? [
       ...LANGS.filter((l) => versions[l]).map((l) => ({ hreflang: l, href: new URL(versions[l]!, Astro.site) })),
-      ...(versions.ja ? [{ hreflang: 'x-default', href: new URL(versions.ja, Astro.site) }] : []),
+      ...(fallback ? [{ hreflang: 'x-default', href: new URL(fallback, Astro.site) }] : []),
     ]
   : [];
 // The language link is always there, in the header and in the footer switch. A page with other versions
@@ -120,12 +127,14 @@ const structured = [
 
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={siteName} />
-    <meta property="og:title" content={fullTitle} />
+    <meta property="og:title" content={shareTitle} />
     <meta property="og:description" content={description} />
     {!noCanonical && <meta property="og:url" content={canonical} />}
-    <meta property="og:image" content={ogImage} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    <meta property="og:image" content={new URL(card.url, Astro.site)} />
+    <meta property="og:image:width" content={String(card.width)} />
+    <meta property="og:image:height" content={String(card.height)} />
+    <meta property="og:image:type" content={card.type} />
+    <meta property="og:image:alt" content={card.alt} />
     <meta property="og:locale" content={t.ogLocale} />
     {others.map((l) => <meta property="og:locale:alternate" content={ui[l].ogLocale} />)}
     {/* The Latin letters in Japanese text (10 KB, used on every Japanese page): early, so they do not first appear in Geist and wrap differently */}
@@ -403,7 +412,7 @@ const structured = [
     letter-spacing: -0.03em;
     color: var(--muted);
     text-decoration: none;
-    border-bottom: 1.5px solid transparent;
+    border-bottom: var(--rule-heavy) solid transparent;
     margin-bottom: -1px;
   }
 
@@ -546,11 +555,14 @@ const structured = [
     transition: none;
   }
 
-  /* The labels touch, and one later in the row is painted over the one before it: lifted, a focused label
-     shows its whole ring over a chosen (filled) neighbour */
+  /* The labels touch, so the ring lies inside its label. Outside, as elsewhere, one side of it would lie on a
+     chosen neighbour's fill, at 2.8:1 (BLUEPRINT 2.0:1). On the chosen label itself it is paper on ink. */
   .seg > :focus-visible {
-    position: relative;
-    z-index: 1;
+    outline-offset: -4px;
+  }
+
+  .seg > :is(.seg__on, [aria-pressed='true']):focus-visible {
+    outline-color: var(--paper);
   }
 
   .foot-sheet {
@@ -690,6 +702,10 @@ const structured = [
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
+    }
+
+    .seg > :is(.seg__on, [aria-pressed='true']):focus-visible {
+      outline-color: HighlightText;
     }
   }
 </style>

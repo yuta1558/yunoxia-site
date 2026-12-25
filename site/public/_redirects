@@ -4,6 +4,8 @@
 /works.html  /works/   301
 /log.html    /log/     301
 /links.html  /about/   301
+# The host of that site serves the same pages without .html: /about, /works and /log are paths here too, /links is not.
+/links       /about/   301
 /blog.html   /log/     301
 /sitemap.xml  /sitemap-index.xml  301
 

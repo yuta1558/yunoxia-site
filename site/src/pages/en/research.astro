@@ -4,16 +4,19 @@ import ConversionDiagram from '../../research/ConversionDiagram.astro';
 import VerificationChart from '../../research/VerificationChart.astro';
 import ProfileDensity from '../../research/ProfileDensity.astro';
 import ProfileSpace from '../../research/ProfileSpace.astro';
+import { PAGE_HEADS } from '../../lib/page-heads.mjs';
+
+const { title, head } = PAGE_HEADS['/en/research/'];
 ---
 
-<Base title="Research" description="Converting filament profiles between slicer dialects, through an intermediate representation made of physical quantities.">
+<Base title={title} description="Converting filament profiles between slicer dialects, through an intermediate representation made of physical quantities.">
   <article class="wrap page">
     <p class="eyebrow">Research</p>
-    <h1 class="page-title">Converting filament profiles between slicer dialects.</h1>
+    <h1 class="page-title">{head}</h1>
 
     <div class="prose">
       <p>
-        Bambu Lab, Prusa, Polymaker and OrcaSlicer each publish filament settings in their own format — their own dialect.
+        Bambu Lab, Prusa, Polymaker and OrcaSlicer each publish filament settings in their own format: their own dialect.
         I'm studying whether these can be converted systematically into settings for a different machine.
         As far as I could find, there is no prior work on this problem.
       </p>

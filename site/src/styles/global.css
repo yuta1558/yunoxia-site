@@ -44,7 +44,7 @@
 :root {
   --paper: #efece5;
   --surface: #e4e0d6;
-  --panel: #d9d4c8;
+  --panel: #dcd7cb;
   --ink: #121211;
   --muted: #5e5b54;
   --line: #d2cdc1;
@@ -121,29 +121,53 @@
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-machine: cubic-bezier(0.3, 0, 0.7, 1);
   --ease: var(--ease-standard);
-  --ease-out: var(--ease);
   color-scheme: light;
 }
 
-/* Blueprint: the dark theme */
-:root[data-theme='dark'] {
-  --paper: #0d1430;
-  --surface: #141c3d;
-  --panel: #1b2550;
-  --ink: #e8ebf4;
-  --muted: #8e97b3;
-  --line: #323c68;
-  --pen: #8fa2ff;
-  --band: #060a1a;
-  --ramp-0: #8fa2ff;
-  --ramp-1: #5b6bc0;
-  --ramp-2: #3d4360;
-  --ramp-3: #c85a2a;
-  --ramp-4: #ff9a5c;
-  --grid-line: rgb(143 162 255 / 0.07);
-  --grid-line-panel: rgb(143 162 255 / 0.07);
-  --accent-soft: rgb(143 162 255 / 0.14);
-  color-scheme: dark;
+/* Blueprint: the dark theme, and in both themes the colours of what lies on a dark band: a dot, a selection, a code
+   span or a field put there finds all of them. .band-edge comes first: a test looks for the theme's selector
+   right before the brace. Not for print: paper takes PAPER from :root above, whatever the theme on screen, so
+   every rule for the dark theme belongs in here. */
+@media not print {
+  .band-edge,
+  :root[data-theme='dark'] {
+    --paper: #0d1430;
+    --surface: #141c3d;
+    --panel: #1b2550;
+    --ink: #e8ebf4;
+    --muted: #8e97b3;
+    --line: #323c68;
+    --pen: #8fa2ff;
+    --ramp-0: #8fa2ff;
+    --ramp-1: #5b6bc0;
+    --ramp-2: #3d4360;
+    --ramp-3: #c85a2a;
+    --ramp-4: #ff9a5c;
+    --grid-line: rgb(143 162 255 / 0.07);
+    --grid-line-panel: rgb(143 162 255 / 0.07);
+    --accent-soft: rgb(143 162 255 / 0.14);
+    color-scheme: dark;
+  }
+
+  /* The band is the paper of what lies on it. An alias takes its value where it is written, so those of :root
+     are written again here */
+  .band-edge {
+    --paper: var(--band);
+    --alert: var(--ramp-4);
+    --bg: var(--paper);
+    --fg: var(--ink);
+    --accent: var(--pen);
+  }
+
+  /* In the dark theme the band sinks a step below the page. Not in the shared block: bands in PAPER keep theirs */
+  :root[data-theme='dark'] {
+    --band: #060a1a;
+  }
+
+  /* That step is only 1.1:1, so a hairline marks where the band starts and ends */
+  :root[data-theme='dark'] .band-edge {
+    border-block: var(--rule-hair) solid var(--line);
+  }
 }
 
 *,
@@ -352,12 +376,13 @@ a:hover {
   align-items: center;
   justify-content: center;
   padding: 0.75rem 1.5rem;
-  font-family: var(--font-jp);
+  font-family: inherit; /* the page's: a <button> would bring the browser's */
   font-size: 0.95rem;
   line-height: 1.2;
   letter-spacing: -0.01em;
   text-decoration: none;
   white-space: nowrap;
+  background: none; /* a <button> comes with the browser's grey face */
   border: 1px solid transparent;
   transition:
     background var(--dur-base) var(--ease),
@@ -397,11 +422,20 @@ a:hover {
   color: var(--band);
 }
 
+/* Not available: dashed edge and muted text, as a disabled field has; the pointer changes nothing */
+.btn:disabled {
+  background: none;
+  border: 1px dashed var(--muted);
+  color: var(--muted);
+}
+
 /* Section head in three parts: title / short text / action. The action's column has a floor, so the
-   short text starts at the same x in every band whatever the width of the button. */
+   short text starts at the same x in every band whatever the width of the button. The floor is wider
+   than the widest label however a browser draws it: "Read the research" in Geist makes a button of
+   174.1 px where glyphs keep their fractional widths and of 176.4 px where they are hinted. */
 .section-head {
   display: grid;
-  grid-template-columns: 1.2fr 1fr minmax(11rem, auto);
+  grid-template-columns: 1.2fr 1fr minmax(11.5rem, auto);
   gap: 1rem 2rem;
   align-items: end;
   margin-bottom: 2.5rem;
@@ -743,11 +777,6 @@ html .prose[lang='ko'] > p {
     linear-gradient(var(--grid-line-panel) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-line-panel) 1px, transparent 1px);
   background-size: var(--grid-40) var(--grid-40);
-}
-
-/* Blueprint: the dark band is only 1.1:1 against the paper, so a hairline marks where it starts and ends */
-:root[data-theme='dark'] .band-edge {
-  border-block: var(--rule-hair) solid var(--line);
 }
 
 /* Icons: a 24px grid, a 1.5px stroke, square ends and corners */
@@ -1295,7 +1324,7 @@ html .prose[lang='ko'] > p {
   position: absolute;
   inset: 0 0 auto;
   height: var(--rule-heavy);
-  background: var(--rule-color, var(--ink));
+  background: var(--ink);
   transform-origin: left;
 }
 
@@ -1315,31 +1344,64 @@ html .prose[lang='ko'] > p {
   }
 }
 
-/* Printing: PAPER values from either theme, since browsers drop the background and keep the ink.
-   The blueprint band becomes paper too. */
+/* Forced colours repaint text and boxes but not SVG paint: a drawing would keep the stored theme's ink, dark on a
+   dark canvas. Every drawing takes the system's text colour instead. On svg, never on :root: the scene and the
+   bead read hex values there. */
+@media (forced-colors: active) {
+  svg {
+    --ink: CanvasText;
+    --muted: CanvasText;
+    --pen: CanvasText;
+    --fg: CanvasText;
+    --accent: CanvasText;
+    --band-ink: CanvasText;
+    --band-pen: CanvasText;
+    --line: GrayText;
+  }
+
+  /* A state shown by a painted ground or a transparent edge loses it: the dot of a radio, the underline of the
+     selected tab (every other tab gets one too), the fill of the current page. As in the header, the tabs'
+     underlines move up off the list's own hairline, so the selected one is the heavier line. */
+  .choice input[type='radio']:checked::after {
+    background: CanvasText;
+  }
+
+  .tabs [role='tab'] {
+    margin-bottom: 0;
+  }
+
+  .tabs [role='tab']:not([aria-selected='true']) {
+    border-bottom-color: Canvas;
+  }
+
+  .pagination [aria-current] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* Printing: ink on paper. The dark theme is not for print (see its block at the top), so the tokens hold their
+   PAPER values here and no colour is typed. The band becomes paper too. */
 @media print {
-  :root,
-  :root[data-theme='dark'] {
-    --paper: #efece5;
-    --surface: #e4e0d6;
-    --panel: #d9d4c8;
-    --ink: #121211;
-    --muted: #5e5b54;
-    --line: #d2cdc1;
-    --pen: #1f3dff;
+  :root {
     --band: var(--paper);
     --band-ink: var(--ink);
     --band-muted: var(--muted);
     --band-pen: var(--pen);
-    --ramp-0: #1f3dff;
-    --ramp-1: #6e7fd6;
-    --ramp-2: #c9b9a0;
-    --ramp-3: #e0652e;
-    --ramp-4: #b0300a;
-    --grid-line: rgb(18 18 17 / 0.045);
-    --grid-line-panel: rgb(18 18 17 / 0.06);
-    --accent-soft: rgb(31 61 255 / 0.1);
-    color-scheme: light;
+  }
+
+  /* The running scene and the bead are painted in the colours of the theme on screen, and the canvas can come
+     out empty: print the drawing they stand in for */
+  .top-scene__canvas,
+  .top-scene__step,
+  .yx-bead {
+    display: none !important;
+  }
+
+  .top-scene__fallback {
+    opacity: 1 !important;
+    transition: none !important;
   }
 
   /* Nothing to click on paper */

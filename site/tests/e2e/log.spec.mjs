@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
+import { pictureCard } from '../../functions/_lib/share.js';
 import { newestArchiveEntry, postEntry, withNextEntry } from '../../functions/_lib/pager.js';
 import { tocMarkup } from '../../src/lib/toc.mjs';
 
@@ -109,12 +110,14 @@ test.describe('on a Pages dev server', () => {
     }
   });
 
-  test('no parent level is a 404, and a post has one address', async ({ request }) => {
+  test('no parent level or old address is a 404, and a post has one address', async ({ request }) => {
     const expected = {
       '/log/p': [301, '/log/'], '/log/p/': [301, '/log/'],
       '/en/log': [302, '/log/'], '/en/log/': [302, '/log/'],
       '/ko': [302, '/'], '/ko/': [302, '/'],
       '/ko/works': [302, '/works/'], '/ko/works/': [302, '/works/'],
+      // The addresses of the site before 2026, as its files and as its own host spelled them
+      '/links.html': [301, '/about/'], '/links': [301, '/about/'],
     };
     const [post] = await posts(request);
     expected[post.slice(0, -1)] = [308, post];
@@ -146,6 +149,80 @@ test.describe('on a Pages dev server', () => {
       // With posts merged in, the answer is not the static file and carries no validator of it
       expect(head.headers().etag, path).toBeUndefined();
     }
+  });
+
+  // The server of test:pages has no bucket, so 503 is the answer of upload.js itself: the request passed the
+  // gate and found a handler for its method. With a picture: tests/unit/api-auth.test.mjs
+  test('under /api/, HEAD is public for an uploaded picture only', async ({ request }) => {
+    const picture = '/api/upload?key=blog%2F1-0123abcd-1600x900.webp';
+    const get = await request.get(picture);
+    const head = await request.head(picture);
+    expect(get.status()).not.toBe(401);
+    expect(head.status(), 'HEAD on a picture answers like GET (functions/api/_middleware.js, upload.js)').toBe(get.status());
+    expect(head.headers()['content-type']).toBe(get.headers()['content-type']);
+    if (get.status() !== 200) for (const res of [get, head]) expect(res.headers()['x-robots-tag']).toBe('noindex');
+    for (const path of ['/api/posts', '/api/posts?status=draft', '/api/auth/login', '/api/auth/verify', '/api/upload/']) {
+      expect((await request.head(path)).status(), `HEAD ${path}`).toBe(401);
+    }
+    expect((await request.get('/api/posts')).headers()['x-robots-tag']).toBe('noindex');
+  });
+
+  // Pages answers a miss with the nearest 404.html up the tree; /log/p/ is answered by the post Function
+  test('a missing URL under /en/ gets the English 404 page, any other the Japanese one', async ({ request }) => {
+    const expected = {
+      '/no-such-page/': 'ja', '/no-such-page': 'ja', '/works/no-such-work/': 'ja', '/log/no-such-entry/': 'ja', '/log/p/no-such-post/': 'ja',
+      '/ko/no-such-page/': 'ja', '/ko/works/no-such-work/': 'ja', '/EN/no-such-page/': 'ja', '/english/': 'ja',
+      '/en/no-such-page/': 'en', '/en/no-such-page': 'en', '/en/works/no-such-work/': 'en', '/en/log/no-such-entry/': 'en', '/en/a/b/c.html': 'en',
+    };
+    const framing = new Set(['date', 'content-length', 'transfer-encoding', 'connection', 'keep-alive']);
+    const named = (res) => Object.entries(res.headers()).filter(([name]) => !framing.has(name)).sort();
+    for (const [path, lang] of Object.entries(expected)) {
+      const get = await request.get(path, { maxRedirects: 0 });
+      const html = await get.text();
+      expect([get.status(), html.match(/<html lang="([^"]+)"/)?.[1]], `${path}: dist/en/404.html answers under /en/, dist/404.html elsewhere`).toEqual([404, lang]);
+      expect(html, path).toContain(lang === 'en' ? "isn't printed yet.</span></h1>" : 'まだ積まれていない。</span></h1>');
+      expect(html, path).toContain('<meta name="robots" content="noindex">');
+      expect(html, path).not.toMatch(/rel="canonical"|property="og:url"|hreflang="x-default"/);
+      const head = await request.head(path, { maxRedirects: 0 });
+      expect(head.status(), path).toBe(404);
+      expect(named(head), path).toEqual(named(get));
+      expect((await head.body()).length, path).toBe(0);
+    }
+  });
+
+  // The heads are read as served, never opened in a browser: the pictures of the fixture posts are not in a
+  // bucket (test:pages has none), and what a preview reads is the source anyway. tests/fixtures/posts.json
+  // holds one post of each kind.
+  test('a shared post: its bare title, and its own picture or the Log’s card, never a mix', async ({ request }) => {
+    const headOf = async (path) => {
+      const res = await request.get(path);
+      const html = (await res.text()).split('</head>')[0];
+      const text = (value) => value.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&#39;', "'").replaceAll('&amp;', '&');
+      const og = [...html.matchAll(/<meta property="(og:[^"]+)" content="([^"]*)"/g)].map((m) => [m[1], text(m[2])]);
+      const data = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]));
+      return { status: res.status(), title: text(/<title>([^<]*)</.exec(html)[1]), og: Object.fromEntries(og), card: og.filter(([name]) => name.startsWith('og:image')), posting: data.find((d) => d['@type'] === 'BlogPosting') };
+    };
+    const log = await headOf('/log/');
+    expect(log.card.map(([name]) => name)).toEqual(['og:image', 'og:image:width', 'og:image:height', 'og:image:type', 'og:image:alt']);
+
+    const { origin } = new URL(base);
+    const seen = { own: 0, small: 0, none: 0 };
+    for (const post of JSON.parse(readFileSync('tests/fixtures/posts.json', 'utf8')).filter((p) => p.status === 'published')) {
+      const path = `/log/p/${post.slug}/`;
+      const { status, title, og, card, posting } = await headOf(path);
+      // A server of your own need not hold the fixture posts; test:pages waits until it lists them all
+      test.skip(status === 404, `${path} is not in this server's database`);
+      expect(title, path).toBe(`${post.title} — yunoxia`);
+      expect(og['og:title'], `${path}: og:title repeats og:site_name (functions/log/p/[slug].js)`).toBe(post.title);
+      expect(og['og:site_name'], path).toBe('yunoxia');
+
+      const picture = post.featured_image && new URL(post.featured_image, origin).href;
+      expect(posting.image, `${path}: the structured data names the post's own picture, whatever its size`).toBe(picture || undefined);
+      const own = post.featured_image && pictureCard(post.featured_image, origin);
+      seen[own ? 'own' : picture ? 'small' : 'none']++;
+      expect(card, `${path}: the og:image tags describe one picture (cardTags in functions/_lib/share.js)`).toEqual(own ? Object.entries(own) : log.card);
+    }
+    expect(Object.values(seen).every(Boolean), `one fixture post of each kind: ${JSON.stringify(seen)}`).toBe(true);
   });
 
   // tests/fixtures/posts.json is what `npm run test:pages` puts into the local D1

@@ -11,6 +11,7 @@ import { contour } from './toolpath';
 import { type Lang, localPath } from '../i18n/ui';
 import { topWorks } from '../lib/top-works.mjs';
 import { sheetOf } from '../lib/sheet.mjs';
+import { PAGE_HEADS } from '../lib/page-heads.mjs';
 
 interface Props {
   // The top page exists in Japanese and English only
@@ -31,7 +32,7 @@ const sheet = `Sheet ${sheetOf('/')}`;
 // what the first reading calls them: 「系統」 / "sources", as Research counts them.
 const t = {
   ja: {
-    h1: ['分解して、', '理解して、', '作り替える。'],
+    h1: PAGE_HEADS['/'].head,
     // Whose site, and about what, one line each. The field is named as About names it.
     lead: ['ゆーの制作と研究。', '軸は 3D プリンティング。'],
     heroCta: '作ったものを見る',
@@ -61,7 +62,7 @@ const t = {
     aboutCta: 'ゆーについて',
   },
   en: {
-    h1: ['Take it apart.', 'Understand it.', 'Remake it.'],
+    h1: PAGE_HEADS['/en/'].head,
     lead: ['Making and research by Yu,', 'centred on 3D printing.'],
     heroCta: 'See the work',
     steps: ['01 Take apart — split the part into blocks of layers', '02 Understand — measure each layer, turn the shape into numbers', '03 Remake — redraw the measured shape and print it again'],
@@ -203,7 +204,7 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
 
   h1 span {
     display: block;
-    transition: color 0.4s var(--ease);
+    transition: color var(--dur-enter) var(--ease);
   }
 
   .pen {
@@ -285,10 +286,7 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
     stroke: var(--band-pen);
   }
 
-  /* The four readings on the band: rule and numerals in the band's ink, label, unit and text in its muted */
   .dark :global(.specs) {
-    --rule-color: var(--band-ink);
-    --muted: var(--band-muted);
     margin-bottom: clamp(2.5rem, 7vw, 4.5rem);
   }
 
@@ -296,20 +294,12 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
     margin-bottom: 0;
   }
 
-  .dark .section-head p {
-    color: var(--band-muted);
-  }
-
-  .dark :focus-visible {
-    outline-color: var(--band-pen);
-  }
-
   /* Log */
   .logs {
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: 1.5px solid var(--ink);
+    border-top: var(--rule-heavy) solid var(--ink);
   }
 
   .logs a {

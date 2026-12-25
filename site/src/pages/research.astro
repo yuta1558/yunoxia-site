@@ -4,12 +4,15 @@ import ConversionDiagram from '../research/ConversionDiagram.astro';
 import VerificationChart from '../research/VerificationChart.astro';
 import ProfileDensity from '../research/ProfileDensity.astro';
 import ProfileSpace from '../research/ProfileSpace.astro';
+import { PAGE_HEADS } from '../lib/page-heads.mjs';
+
+const { title, head } = PAGE_HEADS['/research/'];
 ---
 
-<Base title="Research" description="スライサー方言のあいだでフィラメントプロファイルを変換する研究。7,000 件を超える公開プロファイルを分析し、物理量を中間表現にした 2 段変換を実機で検証しました。">
+<Base title={title} description="スライサー方言のあいだでフィラメントプロファイルを変換する研究。7,000 件を超える公開プロファイルを分析し、物理量を中間表現にした 2 段変換を実機で検証しました。">
   <article class="wrap page">
     <p class="eyebrow">Research</p>
-    <h1 class="page-title phrases"><span>スライサー方言の</span><span>あいだで、</span><span>フィラメント</span><span>プロファイルを</span><span>変換する。</span></h1>
+    <h1 class="page-title phrases">{head.map((p) => <span>{p}</span>)}</h1>
 
     <div class="prose">
       {/* One source line per paragraph: a line break in the source shows as a gap between Japanese sentences */}

@@ -75,3 +75,46 @@ test('admin: one main per view, and the tabs follow the keyboard pattern', async
 
   expect(problems).toEqual([]);
 });
+
+test('admin: the format buttons are off in the preview and come back with the editor', async ({ page }) => {
+  await stubApi(page, { signedIn: true });
+  await page.goto('/admin/');
+  await page.locator('#new-post').click();
+  const buttons = page.locator('.format button');
+  const count = await buttons.count();
+  expect(count).toBeGreaterThan(5);
+  const off = page.locator('.format button:disabled');
+  await expect(off).toHaveCount(0);
+
+  await page.locator('#tab-preview').click();
+  await expect(off, 'dimmed buttons must not work: showTab() in admin.js disables them').toHaveCount(count);
+  // A press changes nothing: the preview stays, and no file dialog opens
+  let asked = false;
+  page.on('filechooser', () => (asked = true));
+  await page.locator('.format [data-cmd="h2"]').click({ force: true });
+  await page.locator('#insert-image').click({ force: true });
+  await expect(page.locator('#pane-preview')).toBeVisible();
+  expect(asked).toBe(false);
+
+  await page.locator('#tab-write').click();
+  await expect(off).toHaveCount(0);
+  await page.locator('.format [data-cmd="h2"]').click();
+  await expect(page.locator('#editor-host .cm-content')).toContainText('##');
+});
+
+test('admin: the pressed filter can be told from the others in forced colours', async ({ page }) => {
+  await stubApi(page, { signedIn: true });
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+  await page.goto('/admin/');
+  await page.locator('[data-filter="draft"]').click();
+  await page.mouse.move(2, 2);
+  await expect(page.locator('[data-filter="draft"]')).toHaveAttribute('aria-pressed', 'true');
+  // A ground that is see-through or the page's own is no mark. The fill has a transition: wait until it has arrived
+  const filled = () => page.locator('[data-filter]').evaluateAll((els) => {
+    const page = getComputedStyle(document.body).backgroundColor;
+    return els.filter((el) => !['rgba(0, 0, 0, 0)', page].includes(getComputedStyle(el).backgroundColor)).map((el) => el.dataset.filter);
+  });
+  await expect.poll(filled, { message: 'the pressed filter alone is filled: see the forced colours block of admin.css' }).toEqual(['draft']);
+  const pair = await page.locator('[data-filter="draft"]').evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]);
+  expect(pair[0]).not.toBe(pair[1]);
+});

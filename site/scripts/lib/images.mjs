@@ -89,7 +89,7 @@ export function stripMetadata(buf, type) {
 }
 
 // Run fn over the Markdown outside fenced code blocks and inline code spans; code is kept as is.
-function mapOutsideCode(content, fn, { inline = true } = {}) {
+export function mapOutsideCode(content, fn, { inline = true } = {}) {
   const out = [];
   let prose = '';
   let fence = null; // { char, size } while inside a fenced block

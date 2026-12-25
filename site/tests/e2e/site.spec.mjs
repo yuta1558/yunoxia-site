@@ -3,6 +3,13 @@ import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { FORBIDDEN } from '../../scripts/forbidden.mjs';
 
+// The two pages of a missing URL, under the addresses astro preview gives them. They are in no sitemap, so
+// the checks every page gets are run on them by name.
+const MISSING = [
+  ['/404.html', 'ja', 'この層は、まだ積まれていない。', 'まだ積まれていない層。ページが移動したか、URL が違います。作ったものの一覧から探せます。'],
+  ['/en/404.html', 'en', "This layer isn't printed yet.", "A layer that isn't printed yet. The page has moved, or the URL is wrong. Start from the list of works."],
+];
+
 const langOfPath = (path) => (path.startsWith('/en/') ? 'en' : path.startsWith('/ko/') ? 'ko' : 'ja');
 
 // Every page listed in the built sitemap(s)
@@ -29,7 +36,7 @@ for (const path of routes) {
 }
 
 test('no page contains the owner’s real name, employer or location', async ({ request }) => {
-  for (const path of [...routes, '/rss.xml', '/updates.json']) {
+  for (const path of [...routes, ...MISSING.map(([path]) => path), '/rss.xml', '/updates.json']) {
     const body = await (await request.get(path)).text();
     for (const word of FORBIDDEN) expect(body.includes(word), `${path} must not contain a forbidden string`).toBe(false);
   }
@@ -83,11 +90,64 @@ test('unknown paths show the 404 page', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('この層は、まだ積まれていない。');
 });
 
-test('/en/ unknown paths show the 404 page', async ({ page }) => {
-  const res = await page.goto('/en/no-such-page/');
+// astro preview answers every miss with dist/404.html. On Pages a miss under /en/ gets dist/en/404.html
+// (log.spec.mjs, "on a Pages dev server"), so the unknown path asked for here is a Korean one.
+test('/ko/ unknown paths show the Japanese 404 page', async ({ page }) => {
+  const res = await page.goto('/ko/no-such-page/');
   expect(res?.status()).toBe(404);
-  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await expect(page.locator('h1')).toHaveText('この層は、まだ積まれていない。');
 });
+
+test('the English 404 page is built where Pages looks for it', () => {
+  expect(existsSync('dist/en/404.html'), 'no dist/en/404.html: misses under /en/ get the Japanese page (the hook english-404 in astro.config.mjs)').toBe(true);
+  expect(existsSync('dist/en/404'), 'dist/en/404/ makes /en/404/ a page that answers 200: the hook english-404 in astro.config.mjs should have moved it').toBe(false);
+});
+
+test('no sitemap lists a 404 page', () => {
+  for (const file of readdirSync('dist').filter((f) => /^sitemap.*\.xml$/.test(f))) {
+    const urls = [...readFileSync(`dist/${file}`, 'utf8').matchAll(/https?:[^<"]+/g)].map((m) => m[0]);
+    expect(urls.length, file).toBeGreaterThan(0);
+    expect(urls.filter((u) => /\/404(\.html)?\/?$/.test(u)), `${file}: keep every locale with a 404 page in sitemap({ i18n: { locales } }) in astro.config.mjs`).toEqual([]);
+  }
+});
+
+for (const [path, lang, headline, description] of MISSING) {
+  test(`${path}: loads cleanly, and claims no address of its own`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(path);
+    await expect(page).toHaveTitle('404 — yunoxia');
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.locator('h1')).toHaveText(headline);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    const claims = 'link[rel="canonical"], meta[property="og:url"], link[rel="alternate"][hreflang], meta[property="og:locale:alternate"]';
+    await expect(page.locator(claims)).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(errors).toEqual([]);
+  });
+
+  test(`${path}: every link leads to a real page`, async ({ page, request }) => {
+    await page.goto(path);
+    const links = await page.locator('a[href^="/"]').evaluateAll((els) => [...new Set(els.map((a) => a.getAttribute('href')))]);
+    // At least the header's and the footer's, both buttons and the other language's top page
+    for (const href of lang === 'en' ? ['/en/', '/en/works/', '/'] : ['/', '/works/', '/en/']) expect(links).toContain(href);
+    for (const href of links) {
+      expect(href).not.toMatch(/\/404/);
+      expect((await request.get(href)).status(), href).toBe(200);
+    }
+  });
+
+  for (const width of [320, 390]) {
+    test(`${path}: no horizontal overflow at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+}
 
 // Head metadata of every sitemap page. Canonical and hreflang URLs carry the production origin, so paths are compared.
 const pathOf = (href) => new URL(href).pathname;
@@ -119,9 +179,9 @@ for (const path of routes) {
     if (path.startsWith('/log/')) {
       expect(alts).toEqual({});
     } else if (Object.keys(alts).length) {
-      expect(alts['x-default']).toBeTruthy();
       // Every page with alternates has Japanese and lists itself
       expect(alts.ja, 'ja alternate').toBeTruthy();
+      expect(alts['x-default'], `${path}: x-default is the English version where there is one, else the Japanese (alternates in Base.astro)`).toBe(alts.en ?? alts.ja);
       expect(alts[langOfPath(path)]).toBe(path);
       for (const [lang, target] of Object.entries(alts)) {
         if (lang === 'x-default') continue;
@@ -132,6 +192,100 @@ for (const path of routes) {
     }
   });
 }
+
+// What a shared link shows: og:title and the page's own card (scripts/cards.mjs)
+test.describe('cards', () => {
+  const REMAKE = 'npm run build, npm run cards, npm run build';
+
+  /** Of a page as it is served: its title, its h1, and the og: tags in the order they stand */
+  const headOf = async ({ page, request }, path) => {
+    const html = await (await request.get(path)).text();
+    return page.evaluate((source) => {
+      const doc = new DOMParser().parseFromString(source, 'text/html');
+      const tags = [...doc.querySelectorAll('meta[property^="og:"]')].map((m) => [m.getAttribute('property'), m.content]);
+      return { title: doc.title, h1: doc.querySelector('h1').textContent, tags, og: Object.fromEntries(tags) };
+    }, html);
+  };
+
+  test('every page of the sitemap has a card of its own', async ({ page, request }) => {
+    const seen = new Set();
+    for (const path of routes) {
+      const { h1, tags, og } = await headOf({ page, request }, path);
+      const image = new URL(og['og:image']);
+      expect(image.origin, path).toBe('https://yunoxia.one');
+      expect(seen.has(image.pathname), `${path} has no card of its own: a new fixed page needs an entry in src/lib/page-heads.mjs, then ${REMAKE}`).toBe(false);
+      seen.add(image.pathname);
+      expect(image.search, path).toMatch(/^\?v=[0-9a-f]{8}$/);
+
+      const answer = await request.get(image.pathname + image.search);
+      expect(answer.status(), image.pathname).toBe(200);
+      expect(answer.headers()['content-type'], image.pathname).toBe('image/png');
+
+      // One after another, in this order: what a reader of the tags takes as one picture
+      const at = tags.findIndex(([name]) => name === 'og:image');
+      expect(tags.slice(at, at + 5).map(([name]) => name), path).toEqual(['og:image', 'og:image:width', 'og:image:height', 'og:image:type', 'og:image:alt']);
+      const png = await answer.body();
+      expect([og['og:image:width'], og['og:image:height']], path).toEqual([String(png.readUInt32BE(16)), String(png.readUInt32BE(20))]);
+      expect(og['og:image:type'], path).toBe('image/png');
+      // The card shows the page's headline, so its alt text is the h1, in the page's language
+      const bare = (text) => text.replace(/\s+/g, '');
+      expect(bare(og['og:image:alt']), `${path}: the card shows another headline than the page. ${REMAKE}`).toBe(bare(h1));
+    }
+  });
+
+  test('a page without a card shows the top page’s, in its language', async ({ page, request }) => {
+    for (const [path, card] of [['/404.html', '/assets/cards/top.png'], ['/en/404.html', '/assets/cards/en.png'], ['/lab/components/', '/assets/cards/top.png']]) {
+      const { og } = await headOf({ page, request }, path);
+      expect(new URL(og['og:image']).pathname, path).toBe(card);
+    }
+  });
+
+  test('titles: one of a kind in each language, more than a section’s name, and short enough for a link preview', async ({ page, request }) => {
+    const seen = new Map();
+    for (const path of routes) {
+      const { title, og } = await headOf({ page, request }, path);
+      const key = `${langOfPath(path)} ${title}`;
+      expect(seen.get(key), `${path} has the title of another page: "${title}"`).toBeUndefined();
+      seen.set(key, path);
+      expect(['Works', 'Research', 'Log', 'About'], `${path}: the title is only the section's name. Say what is there (src/lib/page-heads.mjs)`).not.toContain(title.replace(/ — yunoxia$/, ''));
+      const bytes = Buffer.byteLength(og['og:title']);
+      expect(bytes, `${path}: og:title has ${bytes} bytes in UTF-8, and Discord cuts it at 70. Shorten the title`).toBeLessThanOrEqual(70);
+    }
+  });
+
+  // A preview shows og:site_name beside the title: with the name in both, it stands there twice
+  test('og:title is the page’s title without the site’s name, except on the top pages', async ({ page, request }) => {
+    for (const path of [...routes, ...MISSING.map(([missing]) => missing)]) {
+      const { title, og } = await headOf({ page, request }, path);
+      const top = path === '/' || path === '/en/';
+      if (!top) expect(title, path).toMatch(/ — yunoxia$/);
+      expect(og['og:title'], `${path}: og:title repeats og:site_name (shareTitle in Base.astro)`).toBe(top ? title : title.replace(/ — yunoxia$/, ''));
+      expect(og['og:site_name'], path).toBe('yunoxia');
+    }
+  });
+
+  test('the card pages are no pages of the site, and leave its stylesheet whole', async ({ request }) => {
+    const ids = readdirSync('dist/lab/cards', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+    expect(ids.length).toBe(routes.length);
+    expect(routes.filter((path) => path.startsWith('/lab/'))).toEqual([]);
+    for (const id of ['', ...ids.map((d) => `${d}/`)]) expect(await (await request.get(`/lab/cards/${id}`)).text(), id).toContain('<meta name="robots" content="noindex">');
+    // A card page that imports global.css or the fonts itself makes Vite split the one stylesheet of every page in two
+    const about = await (await request.get('/about/')).text();
+    const sheets = [...about.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
+    expect(sheets, 'every page loads one more render-blocking stylesheet: import layouts/Base.astro in src/pages/lab/cards/, never the CSS files').toEqual([expect.stringMatching(/^\/_astro\/Base\.[^/]+\.css$/)]);
+  });
+
+  test('the contact sheet shows each card beside the title and the description its page sends', async ({ page, request }) => {
+    await page.goto('/lab/cards/');
+    const rows = page.locator('li[data-page]');
+    await expect(rows).toHaveCount(routes.length);
+    const row = page.locator('li[data-page="/research/"]');
+    const { og } = await headOf({ page, request }, '/research/');
+    await expect(row.locator('[data-title]')).toHaveText(og['og:title']);
+    await expect(row.locator('[data-text]')).toHaveText(og['og:description']);
+    await expect(row.locator('img').first()).toHaveAttribute('src', og['og:image'].replace('https://yunoxia.one', ''));
+  });
+});
 
 for (const path of routes) {
   test(`no horizontal overflow at 390px: ${path}`, async ({ page }) => {

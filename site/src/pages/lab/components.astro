@@ -44,6 +44,16 @@ const icons = ['plus', 'close', 'arrow-right', 'arrow-left', 'arrow-up-right', '
     </section>
 
     <section>
+      <h2>ボタン。</h2>
+      <div class="lab-buttons">
+        <button type="button" class="btn btn--dark">塗り</button>
+        <button type="button" class="btn btn--line">線</button>
+        <button type="button" class="btn btn--dark" disabled>塗り、押せない</button>
+        <button type="button" class="btn btn--line" disabled>線、押せない</button>
+      </div>
+    </section>
+
+    <section>
       <h2>選択肢。</h2>
       <div class="lab-grid">
         <fieldset class="choices">
@@ -162,6 +172,7 @@ const icons = ['plus', 'close', 'arrow-right', 'arrow-left', 'arrow-up-right', '
     max-width: 35rem;
   }
 
+  .lab-buttons,
   .lab-tags {
     display: flex;
     flex-wrap: wrap;

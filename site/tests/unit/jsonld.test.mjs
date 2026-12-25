@@ -1,7 +1,7 @@
 // node --test tests/unit — structured data never names a person and never throws on a bad date.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blogPosting, breadcrumbList, jsonLdString } from '../../src/lib/jsonld.mjs';
+import { blogPosting, breadcrumbList, jsonLdString, webSite } from '../../src/lib/jsonld.mjs';
 
 const url = 'https://yunoxia.one/log/p/x/';
 
@@ -30,6 +30,13 @@ test('no author or person, and < cannot close the script tag', () => {
   const s = jsonLdString(blogPosting({ title: '</script><b>', date: '2026-10-18', url }));
   assert.doesNotMatch(s, /author|Person|publisher/);
   assert.doesNotMatch(s, /</);
+});
+
+test('the WebSite data offers the domain as the second site name, and names nobody', () => {
+  const data = webSite({ url: new URL('https://yunoxia.one/en/'), lang: 'en', description: 'd' });
+  assert.equal(data.name, 'yunoxia');
+  assert.equal(data.alternateName, 'yunoxia.one', 'Google falls back to alternateName when it does not show the name');
+  assert.doesNotMatch(jsonLdString(data), /author|Person|publisher/);
 });
 
 test('breadcrumbList numbers the trail, makes hrefs absolute and gives the page itself no item', () => {

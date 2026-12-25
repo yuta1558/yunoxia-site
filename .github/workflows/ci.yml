@@ -34,6 +34,8 @@ jobs:
       - run: node scripts/privacy-check.mjs ..
       - run: npm run test:unit
       - run: npm run build
+      # Every page's share card shows what the page says now (no browser needed; remade with npm run cards)
+      - run: node scripts/cards.mjs --check
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       # wrangler pages dev with a throwaway local D1 (scripts/test-pages.mjs); astro preview above runs no Functions

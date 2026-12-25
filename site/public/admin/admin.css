@@ -1,4 +1,4 @@
-/* CMS admin — design system v3 (paper / blueprint, pen blue, square corners, mono labels).
+/* CMS admin — design system v4 (paper / blueprint, pen blue, square corners, mono labels).
    Self-contained: the admin's CSP allows same-origin styles only, so the site's fonts are not loaded;
    system fonts stand in. The theme follows the site's stored choice (admin.js), then the system. */
 
@@ -20,7 +20,7 @@
   --surface: #141c3d;
   --ink: #e8ebf4;
   --muted: #8e97b3;
-  --line: #2a335a;
+  --line: #323c68;
   --pen: #8fa2ff;
   --danger: #ffb4ab;
   color-scheme: dark;
@@ -148,6 +148,20 @@ button[aria-pressed='true'] {
 :focus-visible {
   outline: 2px solid var(--pen);
   outline-offset: 2px;
+}
+
+/* Forced colours drop the ink fill, and the pressed filter would look like the others: the system's own pair */
+@media (forced-colors: active) {
+  button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  button[aria-pressed='true']:focus-visible {
+    outline-color: CanvasText;
+  }
 }
 
 /* Login */
@@ -330,9 +344,14 @@ button[aria-pressed='true'] {
   line-height: 1.4;
 }
 
-.format button:hover {
+.format button:enabled:hover {
   border-color: var(--line);
   background: var(--surface);
+}
+
+.format button:disabled {
+  border-color: transparent;
+  cursor: default;
 }
 
 .format.off {
