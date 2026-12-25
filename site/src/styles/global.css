@@ -125,25 +125,44 @@
   color-scheme: light;
 }
 
-/* Blueprint: the dark theme */
-:root[data-theme='dark'] {
-  --paper: #0d1430;
-  --surface: #141c3d;
-  --panel: #1b2550;
-  --ink: #e8ebf4;
-  --muted: #8e97b3;
-  --line: #323c68;
-  --pen: #8fa2ff;
-  --band: #060a1a;
-  --ramp-0: #8fa2ff;
-  --ramp-1: #5b6bc0;
-  --ramp-2: #3d4360;
-  --ramp-3: #c85a2a;
-  --ramp-4: #ff9a5c;
-  --grid-line: rgb(143 162 255 / 0.07);
-  --grid-line-panel: rgb(143 162 255 / 0.07);
-  --accent-soft: rgb(143 162 255 / 0.14);
-  color-scheme: dark;
+/* Blueprint: the dark theme, and in both themes the colours of what lies on a dark band: a dot, a selection, a code
+   span or a field put there finds all of them. .band-edge comes first: a test looks for the theme's selector
+   right before the brace. */
+@media not print {
+  .band-edge,
+  :root[data-theme='dark'] {
+    --paper: #0d1430;
+    --surface: #141c3d;
+    --panel: #1b2550;
+    --ink: #e8ebf4;
+    --muted: #8e97b3;
+    --line: #323c68;
+    --pen: #8fa2ff;
+    --ramp-0: #8fa2ff;
+    --ramp-1: #5b6bc0;
+    --ramp-2: #3d4360;
+    --ramp-3: #c85a2a;
+    --ramp-4: #ff9a5c;
+    --grid-line: rgb(143 162 255 / 0.07);
+    --grid-line-panel: rgb(143 162 255 / 0.07);
+    --accent-soft: rgb(143 162 255 / 0.14);
+    color-scheme: dark;
+  }
+
+  /* The band is the paper of what lies on it. An alias takes its value where it is written, so those of :root
+     are written again here */
+  .band-edge {
+    --paper: var(--band);
+    --alert: var(--ramp-4);
+    --bg: var(--paper);
+    --fg: var(--ink);
+    --accent: var(--pen);
+  }
+
+  /* In the dark theme the band sinks a step below the page. Not in the shared block: bands in PAPER keep theirs */
+  :root[data-theme='dark'] {
+    --band: #060a1a;
+  }
 }
 
 *,
@@ -1295,7 +1314,7 @@ html .prose[lang='ko'] > p {
   position: absolute;
   inset: 0 0 auto;
   height: var(--rule-heavy);
-  background: var(--rule-color, var(--ink));
+  background: var(--ink);
   transform-origin: left;
 }
 

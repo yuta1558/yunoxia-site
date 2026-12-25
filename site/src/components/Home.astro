@@ -286,23 +286,12 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
     stroke: var(--band-pen);
   }
 
-  /* The four readings on the band: rule and numerals in the band's ink, label, unit and text in its muted */
   .dark :global(.specs) {
-    --rule-color: var(--band-ink);
-    --muted: var(--band-muted);
     margin-bottom: clamp(2.5rem, 7vw, 4.5rem);
   }
 
   .dark .section-head {
     margin-bottom: 0;
-  }
-
-  .dark .section-head p {
-    color: var(--band-muted);
-  }
-
-  .dark :focus-visible {
-    outline-color: var(--band-pen);
   }
 
   /* Log */

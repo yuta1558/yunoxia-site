@@ -11,7 +11,7 @@ const base = read('layouts/Base.astro');
 
 /** --paper as the first block with exactly this selector declares it */
 const paperOf = (selector) => {
-  const at = css.indexOf(`\n${selector} {`);
+  const at = css.search(new RegExp(`\\n *${selector.replace(/[[\]]/g, '\\$&')} \\{`));
   assert.notEqual(at, -1, `global.css has a "${selector}" block`);
   const block = css.slice(at, css.indexOf('}', at));
   return block.match(/--paper:\s*(#[0-9a-f]{6})\s*;/i)?.[1].toLowerCase();
