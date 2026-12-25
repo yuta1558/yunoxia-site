@@ -355,9 +355,13 @@ test.describe('update marks', () => {
   test('first visit: no mark, no legend', async ({ page }) => {
     await page.goto('/works/');
     // The marks are set from an idle callback. The script first notes this session's baseline (empty on
-    // a first visit) and, finding none, stops there: once the note exists, no mark will come.
+    // a first visit) and, finding none, stops there, before it reads updates.json.
     await page.waitForFunction(() => sessionStorage.getItem('yx:prevVisit') !== null);
     expect(await page.evaluate(() => sessionStorage.getItem('yx:prevVisit'))).toBe('');
+    // Marks come only after an answer for updates.json, so the note alone does not show that none will
+    // come. The page asks for the file, if it does, in the step that writes the note: read it here once
+    // more, and by the time this reading is done an earlier one of the page has been handled.
+    await page.evaluate(() => fetch('/updates.json').then((r) => r.json()));
     await expect(page.locator('a[data-updated="true"]')).toHaveCount(0);
     await expect(page.locator('[data-updated-legend]')).toBeHidden();
   });
