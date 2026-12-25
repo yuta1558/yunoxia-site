@@ -7,10 +7,12 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PAGE_HEADS } from '../src/lib/page-heads.mjs';
 
 const PKG = 'node_modules/@fontsource/zen-kaku-gothic-new';
 const OUT = 'src/styles/fonts.generated.css';
-const TOP_H1 = '分解して、理解して、作り替える。';
+// The one heavy text: the Japanese motto (the English one is set in Geist, a variable font: its file holds every weight)
+const TOP_H1 = PAGE_HEADS['/'].head.join('');
 
 const walk = (dir) =>
   readdirSync(dir).flatMap((f) => {

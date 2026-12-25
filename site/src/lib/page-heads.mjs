@@ -8,8 +8,10 @@
 //        link show without the page around them, so it says more than the section's name. At most 70
 //        bytes in UTF-8 (Discord cuts there; a kanji or kana takes three). The top pages have none:
 //        Base.astro gives them the site's name and motto.
-// scripts/font-subsets.mjs reads no .mjs file: tests/unit/page-heads.test.mjs fails when a headline has a
-// character the served fonts lack.
+// scripts/font-subsets.mjs reads this file, the only .mjs it reads, so a new character in a headline gets
+// its font slice at the next build; the heavy weight is served for the Japanese motto alone, which that
+// script takes from here. tests/unit/page-heads.test.mjs fails when a headline has a character the served
+// fonts lack in its weight.
 export const PAGE_HEADS = {
   '/': { head: ['分解して、', '理解して、', '作り替える。'] },
   '/en/': { head: ['Take it apart.', 'Understand it.', 'Remake it.'] },

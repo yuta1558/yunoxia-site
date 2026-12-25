@@ -54,6 +54,6 @@ test('a headline ends in a full stop, and the served fonts have its characters',
     const weight = path === '/' || path === '/en/' ? 700 : 300;
     const missing = [...head.join('')].filter((ch) => ch > '\x7f' && !covers(weight)(ch));
     assert.deepEqual(missing, [], `${path}: the page and its card would show ${missing.join('')} in a system font. ` +
-      'Run `npm run fonts`; if this stays, no file scripts/font-subsets.mjs reads has the character: let it read src/lib/page-heads.mjs as well (the motto: its TOP_H1).');
+      'Run `npm run fonts`: scripts/font-subsets.mjs reads src/lib/page-heads.mjs, and takes the heavy weight from the Japanese motto there. If this stays, the font itself lacks the character.');
   }
 });
