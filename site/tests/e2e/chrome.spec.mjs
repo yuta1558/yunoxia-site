@@ -168,6 +168,13 @@ test.describe('the Korean page', () => {
     // Header, breadcrumb, footer
     await expect(link('Works (일본어)')).toHaveCount(3);
     await expect(page.locator('.breadcrumb').getByRole('link', { name: 'Works (일본어)', exact: true })).toHaveText('Works (ja)');
+    // Both crumbs lead to Japanese pages. The root one shows no mark, like the wordmark, and takes the wordmark's name
+    expect(await names('.breadcrumb')).toEqual(['yunoxia 홈 (일본어)', 'Works (일본어)']);
+    const root = page.locator('.breadcrumb').getByRole('link', { name: 'yunoxia 홈 (일본어)', exact: true });
+    await expect(root).toHaveText('yunoxia');
+    await expect(root).toHaveAttribute('hreflang', 'ja');
+    // Header wordmark, breadcrumb, footer wordmark
+    await expect(link('yunoxia 홈 (일본어)')).toHaveCount(3);
     await expect(link('RSS (일본어)')).toHaveText('RSS (ja)');
     await expect(bare).toHaveCount(0);
     // Seen, the marks are as they were

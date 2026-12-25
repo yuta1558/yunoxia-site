@@ -2,7 +2,7 @@
 // A Works page (ja and en), the "Works 詳細" type of the design system v4: a gridded panel hero
 // (drawing left; label, name, line and state tag right), the body, then other works as cards.
 import { getCollection, render, type CollectionEntry } from 'astro:content';
-import { type Lang, jaMarked, localPath } from '../i18n/ui';
+import { type Lang, jaMarked, localPath, ui } from '../i18n/ui';
 import { withFullStop } from '../lib/headline.mjs';
 import { breadcrumbMarkup } from '../lib/breadcrumb.mjs';
 import WorkArt from './WorkArt.astro';
@@ -39,9 +39,11 @@ const titleGroup = work.data.phrases?.some((p) => Array.isArray(p)) ?? false;
 
 const crumbs = breadcrumbMarkup(
   [
-    // Korean has no top page or Works list of its own: these lead to the Japanese ones, as in the header
-    // ("(ja)" to the eye, in words to a screen reader: jaMarked, which names the same link in the header)
-    { label: 'yunoxia', href: localPath(lang, '/'), hreflang: lang === 'ko' ? 'ja' : undefined },
+    // Korean has no top page or Works list of its own: both crumbs lead to the Japanese ones, and each
+    // says so to a screen reader with the name the same link has in the header. The root crumb takes
+    // the wordmark's name (ui.ko.home; to the eye it stays "yunoxia", as the wordmark does). The Works
+    // crumb takes jaMarked's: "(ja)" to the eye, in words to a screen reader.
+    { label: 'yunoxia', href: localPath(lang, '/'), hreflang: lang === 'ko' ? 'ja' : undefined, name: lang === 'ko' ? ui.ko.home : undefined },
     { ...(lang === 'ko' ? jaMarked(lang, 'Works') : { label: 'Works' }), href: localPath(lang, '/works/'), hreflang: lang === 'ko' ? 'ja' : undefined },
     { label: work.data.title },
   ],

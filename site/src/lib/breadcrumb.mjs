@@ -6,8 +6,9 @@ const escape = (s) =>
 
 /**
  * @param {{ label: string, href?: string, hreflang?: string, name?: string }[]} items  ancestors first; the last
- *   one is the current page. `name` is what a screen reader reads in place of the label, for a label that
- *   carries a mark for the eye ("Works (ja)", see jaMarked in src/i18n/ui.ts).
+ *   one is the current page. `name` is what a screen reader reads in place of the label: for a label that
+ *   carries a mark for the eye ("Works (ja)", see jaMarked in src/i18n/ui.ts), or for a link to another
+ *   language that shows none (the root crumb of a Korean page).
  * @param {string} label  accessible name of the nav
  */
 export function breadcrumbMarkup(items, label = 'パンくず') {
