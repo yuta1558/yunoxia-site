@@ -175,4 +175,30 @@ test.describe('forced colours', () => {
       });
     }
   }
+
+  test('a checked choice, the selected tab and the current page keep their mark', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark', reducedMotion: 'reduce' });
+    await page.goto('/lab/components/');
+    await expect(page.locator('.tabs [role="tablist"]')).toBeVisible();
+    const c = await page.evaluate(() => {
+      const cs = (selector, pseudo) => getComputedStyle(document.querySelector(selector), pseudo);
+      return {
+        canvas: getComputedStyle(document.body).backgroundColor,
+        dot: cs('.choice input[type="radio"]:checked', '::after').backgroundColor,
+        tick: cs('.choice input[type="checkbox"]:checked', '::after').borderBottomColor,
+        selected: cs('.tabs [aria-selected="true"]').borderBottomColor,
+        others: [...document.querySelectorAll('.tabs [role="tab"]:not([aria-selected="true"])')].map((el) => getComputedStyle(el).borderBottomColor),
+        page: cs('.pagination [aria-current]').backgroundColor,
+        number: cs('.pagination [aria-current]').color,
+      };
+    });
+    const hint = 'see the forced colours block of global.css';
+    expect(contrast(c.dot, c.canvas), `the dot of the checked radio: ${hint}`).toBeGreaterThanOrEqual(3);
+    expect(contrast(c.tick, c.canvas), `the tick of the checked box: ${hint}`).toBeGreaterThanOrEqual(3);
+    expect(contrast(c.selected, c.canvas), `the line under the selected tab: ${hint}`).toBeGreaterThanOrEqual(3);
+    expect(c.others.length).toBeGreaterThan(0);
+    for (const line of c.others) expect(line, `no line under the other tabs: ${hint}`).toBe(c.canvas);
+    expect(contrast(c.page, c.canvas), `the fill of the current page: ${hint}`).toBeGreaterThanOrEqual(3);
+    expect(contrast(c.number, c.page), `the number on that fill: ${hint}`).toBeGreaterThanOrEqual(4.5);
+  });
 });

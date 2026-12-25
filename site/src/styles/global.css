@@ -1357,6 +1357,27 @@ html .prose[lang='ko'] > p {
     --band-pen: CanvasText;
     --line: GrayText;
   }
+
+  /* A state shown by a painted ground or a transparent edge loses it: the dot of a radio, the underline of the
+     selected tab (every other tab gets one too), the fill of the current page. As in the header, the tabs'
+     underlines move up off the list's own hairline, so the selected one is the heavier line. */
+  .choice input[type='radio']:checked::after {
+    background: CanvasText;
+  }
+
+  .tabs [role='tab'] {
+    margin-bottom: 0;
+  }
+
+  .tabs [role='tab']:not([aria-selected='true']) {
+    border-bottom-color: Canvas;
+  }
+
+  .pagination [aria-current] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 /* Printing: ink on paper. The dark theme is not for print (see its block at the top), so the tokens hold their
