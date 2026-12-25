@@ -383,6 +383,7 @@ a:hover {
   letter-spacing: -0.01em;
   text-decoration: none;
   white-space: nowrap;
+  background: none; /* a <button> comes with the browser's grey face */
   border: 1px solid transparent;
   transition:
     background var(--dur-base) var(--ease),
@@ -420,6 +421,13 @@ a:hover {
   background: var(--band-pen);
   border-color: var(--band-pen);
   color: var(--band);
+}
+
+/* Not available: dashed edge and muted text, as a disabled field has; the pointer changes nothing */
+.btn:disabled {
+  background: none;
+  border: 1px dashed var(--muted);
+  color: var(--muted);
 }
 
 /* Section head in three parts: title / short text / action. The action's column has a floor, so the

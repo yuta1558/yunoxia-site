@@ -43,7 +43,7 @@ test.describe('a dark band hands its colours down', () => {
           const box = band.appendChild(document.createElement('div'));
           box.innerHTML =
             '<div class="prose"><p>x <code>code</code> <a href="#x">link</a></p></div><p class="eyebrow">label</p>' +
-            '<div class="field"><input value="field"></div><span class="tag">tag</span><button class="btn btn--dark">button</button>';
+            '<div class="field"><input value="field"></div><span class="tag">tag</span><button class="btn btn--line">button</button><button class="btn btn--dark">button</button>';
           const cs = (el, pseudo) => getComputedStyle(el, pseudo);
           const ground = (el) => {
             for (let e = el; e; e = e.parentElement) if (!/^rgba\(.*, 0\)$/.test(cs(e).backgroundColor)) return cs(e).backgroundColor;
@@ -114,4 +114,34 @@ test.describe('print', () => {
     await expect(drawing).toHaveCSS('opacity', '0');
     await expect(page.locator('.top-scene__canvas')).toBeVisible();
   });
+});
+
+test.describe('buttons', () => {
+  for (const theme of ['light', 'dark']) {
+    test(`a <button> brings no face of the browser, and a disabled one says so and stays still (${theme})`, async ({ page }) => {
+      await useTheme(page, theme);
+      await page.goto('/lab/components/');
+      const look = (el) => {
+        const s = getComputedStyle(el);
+        return { ground: s.backgroundColor, edge: s.borderTopStyle, edgeColour: s.borderTopColor, text: s.color };
+      };
+      const line = page.locator('button.btn--line:enabled').first();
+      expect((await line.evaluate(look)).ground, '.btn sets `background: none` in global.css').toBe('rgba(0, 0, 0, 0)');
+
+      const muted = await page.locator('.intro').evaluate((el) => getComputedStyle(el).color);
+      const off = page.locator('button.btn:disabled');
+      await expect(off).toHaveCount(2);
+      for (const button of await off.all()) {
+        const rest = await button.evaluate(look);
+        expect(rest, 'the :disabled rule comes after the hover rules of .btn in global.css').toEqual({ ground: 'rgba(0, 0, 0, 0)', edge: 'dashed', edgeColour: muted, text: muted });
+        await button.hover({ force: true });
+        expect(await button.evaluate((el) => el.matches(':hover'))).toBe(true);
+        expect(await button.evaluate(look), 'nothing changes under the pointer').toEqual(rest);
+      }
+      // An enabled one does change, so the comparison above can see a change
+      const rest = await line.evaluate(look);
+      await line.hover();
+      expect(await line.evaluate(look)).not.toEqual(rest);
+    });
+  }
 });
