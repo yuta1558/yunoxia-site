@@ -19,6 +19,8 @@ const site = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // What wrangler reads, by the names wrangler.toml.example and the Functions use (functions/ imports from src/lib)
 const LINKED = ['dist', 'functions', 'src', 'migrations'];
 const START_TIMEOUT = 120_000;
+// Each `wrangler d1` call: a few seconds in practice
+const D1_TIMEOUT = 120_000;
 const wranglerBin = join(site, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 const playwrightBin = join(site, 'node_modules', '@playwright', 'test', 'cli.js');
 
@@ -46,8 +48,12 @@ let tests;
 /** wrangler, run inside the throwaway folder; its log files go there too */
 const wranglerEnv = () => ({ ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_LOG_PATH: join(work, 'logs'), FORCE_COLOR: '0' });
 function wrangler(args) {
-  const run = spawnSync(process.execPath, [wranglerBin, ...args], { cwd: work, env: wranglerEnv(), encoding: 'utf8' });
-  if (run.status !== 0) throw new Error(`wrangler ${args.join(' ')} failed:\n${run.stdout}\n${run.stderr}`);
+  const run = spawnSync(process.execPath, [wranglerBin, ...args], { cwd: work, env: wranglerEnv(), encoding: 'utf8', timeout: D1_TIMEOUT });
+  if (!run.error && run.status === 0) return;
+  // The status alone would not do: stopped at the limit, wrangler's launcher exits with 0
+  const limit = run.error?.code === 'ETIMEDOUT' && `stopped at the limit of ${D1_TIMEOUT / 1000} s`;
+  const why = limit || run.error?.message || `exit ${run.status ?? run.signal}`;
+  throw new Error(`wrangler ${args.join(' ')} failed (${why}):\n${run.stdout}\n${run.stderr}`);
 }
 
 /** Stop wrangler and what it started (workerd): its process group, by PID */
@@ -102,9 +108,9 @@ const cleanUp = () =>
     removeWork();
   })());
 
-// Ctrl-C or a kill: stop what was started, then leave. The children run in their own process groups,
-// so a terminal's Ctrl-C reaches them once, from here.
-for (const name of ['SIGINT', 'SIGTERM']) {
+// Ctrl-C, a kill or a closed terminal: stop what was started, then leave. The children run in their own
+// process groups, so a terminal's Ctrl-C reaches them once, from here.
+for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(name, () => cleanUp().finally(() => process.exit(1)));
 }
 
@@ -133,7 +139,9 @@ async function main() {
     { cwd: work, env: wranglerEnv(), stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' },
   );
   for (const stream of [server.stdout, server.stderr]) stream.on('data', (d) => log.push(String(d)));
-  const notUp = (why) => fail(`wrangler pages dev did not come up on ${url}: ${why}\n--- its output ---\n${log.join('').slice(-4000)}`);
+  // A whole run logs about 11,000 characters (a line per request): an error in the first test must still be in it
+  const failWithLog = (message) => fail(`${message}\n--- the end of wrangler's output ---\n${log.join('').slice(-20_000)}`);
+  const notUp = (why) => failWithLog(`wrangler pages dev did not come up on ${url}: ${why}`);
 
   // Up means: the Functions run and read the seeded database (the sitemap of posts lists every published one)
   const published = posts.filter((p) => p.status === 'published').map((p) => `/log/p/${p.slug}/`);
@@ -158,7 +166,8 @@ async function main() {
     { cwd: site, stdio: 'inherit', env: { ...process.env, PAGES_URL: url }, detached: process.platform !== 'win32' },
   );
   const [code, signal] = await new Promise((done) => tests.once('exit', (...result) => done(result)));
-  if (code !== 0) fail(`the tests failed (exit ${code ?? signal})`);
+  // A Function that threw left its stack in wrangler's output only. Not after a Ctrl-C: then nothing failed.
+  if (code !== 0) (cleaning ? fail : failWithLog)(`the tests failed (exit ${code ?? signal})`);
 }
 
 try {
