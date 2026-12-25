@@ -204,7 +204,7 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
 
   h1 span {
     display: block;
-    transition: color 0.4s var(--ease);
+    transition: color var(--dur-enter) var(--ease);
   }
 
   .pen {
@@ -299,7 +299,7 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: 1.5px solid var(--ink);
+    border-top: var(--rule-heavy) solid var(--ink);
   }
 
   .logs a {
