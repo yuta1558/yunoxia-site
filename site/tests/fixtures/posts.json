@@ -1,0 +1,29 @@
+[
+  {
+    "slug": "fixture-long",
+    "title": "長い見本の記事",
+    "excerpt": "節が三つある見本。目次と前後リンクのテストに使う。",
+    "tags": ["fixture"],
+    "status": "published",
+    "published_at": "2026-11-01T03:00:00.000Z",
+    "content": "これはテスト用の見本で、本番には出ない。[Works](/works/) へのリンクを一つ置く。\n\n## 一つ目の節\n\n本文の段落。短い文をいくつか並べる。目次はこの見出しを 01 として拾う。\n\n- 箇条書きの一行目\n- 箇条書きの二行目\n\n## 二つ目の節\n\nコードを一つ置く。\n\n```\nlayer_height = 0.2\n```\n\n> 引用の一行。\n\n## 三つ目の節\n\n最後の段落。ここで終わる。\n"
+  },
+  {
+    "slug": "fixture-short",
+    "title": "短い見本の記事",
+    "excerpt": "",
+    "tags": [],
+    "status": "published",
+    "published_at": "2026-11-02T03:00:00.000Z",
+    "content": "見出しのない短い見本。目次は出ない。\n"
+  },
+  {
+    "slug": "fixture-draft",
+    "title": "下書きの見本",
+    "excerpt": "",
+    "tags": [],
+    "status": "draft",
+    "published_at": null,
+    "content": "下書きはどこにも出ない。\n"
+  }
+]

@@ -1,35 +1,44 @@
 ---
-// Works as square cards: name top-left, "+" top-right, the work's picture (WorkArt), then the line and status.
+// Works as square cards: name top-left, "+" top-right, the work's picture (WorkArt), then the line and state.
 import type { CollectionEntry } from 'astro:content';
 import { type Lang, localPath, ui } from '../i18n/ui';
+import { workState } from '../lib/states.mjs';
 import WorkArt from './WorkArt.astro';
+import Phrases from './Phrases.astro';
 
 interface Props {
-  works: (CollectionEntry<'works'> | CollectionEntry<'worksEn'>)[];
+  works: (CollectionEntry<'works'> | CollectionEntry<'worksEn'> | CollectionEntry<'worksKo'>)[];
   lang?: Lang;
 }
 
 const { works, lang = 'ja' } = Astro.props;
+// Tracks by count, so no card is left alone on a row (styles below)
+const tracks = works.length === 3 ? 'cards--three' : works.length >= 4 && works.length % 2 === 0 ? 'cards--pairs' : undefined;
 const fmt = (d: Date) => d.toISOString().slice(0, 10).replaceAll('-', '.');
 // Updated within the last 30 days counts as new (pen blue)
 const FRESH_MS = 30 * 24 * 60 * 60 * 1000;
 const now = Date.now();
 ---
 
-<ul class="cards">
+<ul class:list={['cards', tracks]}>
   {works.map((w) => {
+    const state = workState(w.data.status, lang);
     return (
       <li>
         <a class="card" href={localPath(lang, `/works/${w.id}/`)}>
           <span class="top">
-            <span class="title" data-badge>{w.data.title}</span>
+            {w.data.phrases ? (
+              <span class="title phrases" data-badge><Phrases parts={w.data.phrases} lang={lang} title={w.data.title} /></span>
+            ) : (
+              <span class="title" data-badge>{w.data.title}</span>
+            )}
             <span class="plus" aria-hidden="true">+</span>
           </span>
           <WorkArt id={w.id} cover={w.data.cover} coverAlt={w.data.coverAlt} />
           <span class="foot">
             <span class="line">{w.data.summary}</span>
             <span class:list={['meta', { fresh: now - +w.data.updated < FRESH_MS }]}>
-              {w.data.status} · <time datetime={w.data.updated.toISOString()}>{fmt(w.data.updated)}</time> {ui[lang].updated}
+              <span class="state">{state.symbol && <><span aria-hidden="true">{state.symbol}</span>{' '}</>}{state.word}</span> · <span class="date"><time datetime={w.data.updated.toISOString()}>{fmt(w.data.updated)}</time> {ui[lang].updated}</span>
             </span>
           </span>
         </a>
@@ -44,12 +53,27 @@ const now = Date.now();
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    /* Any count: as many 17rem columns as fit (one column where even 17rem does not) */
+    grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
     gap: 0.75rem;
+  }
+
+  /* Three cards (the top page, "other works"): three across, one column on phones; never two and one */
+  .cards--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* An even count from four up (the Works list): four across from 70.25rem (4 × 17rem + 3 gaps),
+     below that two, and one where two 17rem columns no longer fit; never three and one.
+     The middle term of the clamp is a switch: far below zero from 70.25rem up, far above below it. */
+  .cards--pairs {
+    grid-template-columns: repeat(auto-fit, minmax(clamp(min(17rem, 100%), (70.25rem - 100%) * 999, 50% - 0.375rem), 1fr));
   }
 
   .card {
     display: grid;
+    /* minmax(0, 1fr): a long name wraps inside the card instead of pushing the "+" to its edge */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr auto;
     gap: 1rem;
     height: 100%;
@@ -79,7 +103,19 @@ const now = Date.now();
     line-height: 1.15;
     letter-spacing: -0.035em;
     word-break: auto-phrase;
+    min-width: 0;
+    overflow-wrap: anywhere;
     transition: color var(--dur-fast) var(--ease);
+  }
+
+  /* A group in a name (a nested list in `phrases`: a long compound word) flows with the other
+     phrases in a card: the name breaks at the group's seam, as the design system allows for a long
+     word. Kept whole, the word would take a line of its own and leave the bracket alone on a third:
+     a line more on a phone, and where cards stand in a row the drawing of this one would sit a
+     line lower than its neighbours'. The Work's own page keeps the group whole where its title has
+     room (WorkPage.astro). */
+  .title > :global(.phrase-group) {
+    display: inline;
   }
 
   .card:hover .title,
@@ -104,6 +140,13 @@ const now = Date.now();
     font-size: 0.875rem;
     line-height: 1.7;
     color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  /* State and date each stay whole: a narrow card breaks between them, not inside one */
+  .state,
+  .date {
+    white-space: nowrap;
   }
 
   .fresh {
@@ -111,8 +154,19 @@ const now = Date.now();
   }
 
   @media (max-width: 48rem) {
+    .cards--three {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     .card {
       min-height: 0;
+    }
+  }
+
+  /* Forced colours drop the surface fill, so the card needs an edge */
+  @media (forced-colors: active) {
+    .card {
+      border: 1px solid CanvasText;
     }
   }
 </style>

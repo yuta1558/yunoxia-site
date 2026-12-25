@@ -1,20 +1,52 @@
 ---
 // Phrase spans for .phrases (each an inline-block, so a line breaks only between phrases).
-// English needs a real space between the spans; Japanese sets them flush.
+// A part may itself be a list of smaller phrases: the line breaks between the outer phrases first,
+// and inside one only when it does not fit the line on its own (a long phrase on a narrow phone).
+// Such a group carries the class `phrase-group`, which the parents select: a Work's page decides
+// per width whether the group of its title is one piece or flows with the other phrases
+// (WorkPage.astro); in a card it always flows with them (WorkCards.astro). (A class, not
+// `span:has(> span)`: a browser without `:has()` drops the whole rule and the name gains a line.)
+// What stands between two spans comes from lib/phrases.mjs: with a `title` (a Work's name) the
+// white space the title has there, and the parts must spell it; without one a rule decides
+// (a space in English and Korean; flush in Japanese, except where a digit or Latin letter meets
+// Japanese text or another digit or Latin letter).
 import type { Lang } from '../i18n/ui';
+import { setPhrases } from '../lib/phrases.mjs';
+
+type Part = string | readonly string[];
 
 interface Props {
-  parts: readonly string[];
+  parts: readonly Part[];
   lang: Lang;
+  /** The text the parts spell, when there is one: the seams are read off it */
+  title?: string;
 }
 
-const { parts, lang } = Astro.props;
-const trimmed = parts.map((p) => p.trim());
+const { parts, lang, title } = Astro.props;
+const set = setPhrases(parts, lang, title);
 ---
 
-{trimmed.map((p, i) => (
+{set.map((p) => (
   <>
-    {i > 0 && lang !== 'ja' && ' '}
-    <span>{p}</span>
+    {p.before}
+    {p.parts ? (
+      <span class="phrase-group">
+        {p.parts.map((s) => (
+          <>
+            {s.before}
+            <span class="phrase">{s.text}</span>
+          </>
+        ))}
+      </span>
+    ) : (
+      <span>{p.text}</span>
+    )}
   </>
 ))}
+
+<style>
+  /* The outer span is an inline-block through `.phrases > span` (global.css); the inner ones need their own */
+  .phrase {
+    display: inline-block;
+  }
+</style>

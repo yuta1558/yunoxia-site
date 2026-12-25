@@ -1,11 +1,12 @@
 ---
 title: LPD8 DMX Kit
-summary: A kit that turns DJ-event lighting from turning knobs one by one into a single pad press.
+summary: A kit that takes DJ-event lighting from turning knobs one by one to a single pad press.
 status: Done
 updated: 2026-10-18
 tags: [DMX, MIDI, QLC+]
 specs:
   - { l: Pads, v: '8', t: The AKAI LPD8 pads that scenes are assigned to. }
+  - { l: Press, v: '1', t: One press of a pad switches the scene. }
 ---
 
 ## Take it apart.
@@ -18,6 +19,6 @@ The problem wasn't the number of controls. It was rebuilding the same "combinati
 
 ## Remake it.
 
-I mapped a small MIDI pad controller (AKAI LPD8) to QLC+, which drives the lights over DMX. Each moment's combination is saved as a workspace, and one press of a pad switches to it. I built the whole set-up together with Claude Code.
+I mapped a small MIDI pad controller (AKAI LPD8) to QLC+, which drives the lights over DMX. The combinations for each moment are bundled into a workspace, and one press of a pad switches between them. I built the whole configuration together with Claude Code.
 
-Version 1.0 is in use at events, and I keep improving it.
+Version 1.0 is ready to use at events, and I keep improving it.

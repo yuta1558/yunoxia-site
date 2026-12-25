@@ -22,11 +22,15 @@ export function numberHeadings(html) {
 /** Plain-text headings (Astro's render().headings) in the same shape */
 export const tocFromText = (headings) => headings.map((h) => ({ id: h.slug, html: escape(h.text) }));
 
-/** The Toc block, or '' when there are fewer than two sections */
+/**
+ * The Toc block, or '' when there are fewer than two sections.
+ * The visible label is English on every page and says so (the callers are Japanese pages: Log articles and
+ * CMS posts); `label` names the nav for assistive technology in the page's language.
+ */
 export function tocMarkup(toc, label = '目次') {
   if (toc.length < 2) return '';
   const rows = toc
     .map((h, i) => `<a href="#${escape(h.id)}"><span>${String(i + 1).padStart(2, '0')}</span>${h.html}</a>`)
     .join('');
-  return `<aside class="toc"><p class="meta">Contents</p><nav aria-label="${escape(label)}" data-toc>${rows}</nav></aside>`;
+  return `<aside class="toc"><p class="meta" lang="en">Contents</p><nav aria-label="${escape(label)}" data-toc>${rows}</nav></aside>`;
 }

@@ -3,6 +3,44 @@
    Tokens follow the design system; the older names (--bg, --fg, --accent…) stay as aliases for the scene,
    the bead and the research figures, which read them at runtime. */
 
+/* Holds Geist's place while it loads, so the swap does not move the page: a font the device already has,
+   scaled to Geist's average width at 400 and given its ascent and descent (both divided by the scale).
+   No download; a device without it falls through to the next face, then to system-ui. */
+@font-face {
+  font-family: 'Geist Fallback';
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 102.4%;
+  ascent-override: 98.1%;
+  descent-override: 28.8%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2010-2026;
+}
+
+/* The same for a device that has neither (an Android phone): Roboto, with its own numbers, and scaled a second
+   time for light text (the headlines), where Geist is narrower. Only --font-sans names it. In --font-jp the
+   Latin letters end up in Zen Kaku, not in Geist, and a Roboto widened towards Geist moved more lines of the
+   Japanese pages than plain Roboto does. */
+@font-face {
+  font-family: 'Geist Fallback Roboto';
+  src: local('Roboto'), local('Roboto-Regular');
+  size-adjust: 102.7%;
+  ascent-override: 97.9%;
+  descent-override: 28.7%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2010-2026;
+}
+
+@font-face {
+  font-family: 'Geist Fallback Roboto';
+  font-weight: 300;
+  src: local('Roboto'), local('Roboto-Regular');
+  size-adjust: 100.3%;
+  ascent-override: 100.2%;
+  descent-override: 29.4%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2010-2026;
+}
+
 :root {
   --paper: #efece5;
   --surface: #e4e0d6;
@@ -32,12 +70,13 @@
   --accent: var(--pen);
   --accent-soft: rgb(31 61 255 / 0.1);
 
-  --font-sans: 'Geist Variable', 'Zen Kaku Gothic New', system-ui, sans-serif;
-  --font-jp: 'Zen Kaku Gothic New', 'Geist Variable', system-ui, sans-serif;
+  --font-sans: 'Geist Variable', 'Zen Kaku Gothic New', 'Geist Fallback', 'Geist Fallback Roboto', system-ui, sans-serif;
+  --font-jp: 'Zen Kaku Gothic New', 'Geist Variable', 'Geist Fallback', system-ui, sans-serif;
   /* Korean: Pretendard, a self-hosted subset linked by Base.astro on html[lang='ko'] pages only; a lang="ko" part of
      another page (such as the /lab/components/ sample) falls back to the system's Hangul */
   --font-ko: 'Pretendard', 'Geist Variable', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* Geist Mono has no Japanese: labels such as a breadcrumb's title use the text face, not a system font */
+  --font-mono: 'Geist Mono Variable', 'Zen Kaku Gothic New', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
   --measure: 38em;
   --container: 75rem;
@@ -126,8 +165,12 @@ body {
   font-size: var(--step-0);
   line-height: 1.9;
   letter-spacing: 0.01em;
-  font-feature-settings: 'palt' 1;
   line-break: strict;
+  /* Zen Kaku Gothic New sets every kana, kanji and punctuation mark one em wide: it has no palt, halt or
+     chws. The system fonts that stand in until it arrives do, and browsers trim their punctuation by default.
+     Tell them not to, and ask for no palt here: a narrower stand-in means lines that wrap again, and a page
+     that moves, when the font lands (up to 0.28 of layout shift on Android phones) */
+  text-spacing-trim: space-all;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -139,13 +182,20 @@ html[lang='en'] body {
   line-height: 1.7;
 }
 
+/* No mono label here holds Japanese, so the stack leaves Zen Kaku out: with it, the state symbol ■ alone
+   makes an English page download a Japanese font file (9 KB) */
+html[lang='en'] {
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
 /* Korean: Pretendard for headings and text alike (Hangul beside Geist's Latin jumps in height);
    break between words (어절), never inside one; ragged right, as English */
 /* Every stack becomes Pretendard inside Korean (the statement, card names and other --font-sans users
-   included); mono stays Geist Mono */
+   included); mono stays Geist Mono, with Pretendard for the Hangul Geist Mono does not have */
 :is(html[lang='ko'], [lang='ko']) {
   --font-sans: var(--font-ko);
   --font-jp: var(--font-ko);
+  --font-mono: 'Geist Mono Variable', 'Pretendard', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 }
 
 :is(html[lang='ko'] body, [lang='ko']) {
@@ -154,7 +204,6 @@ html[lang='en'] body {
   letter-spacing: -0.01em;
   word-break: keep-all;
   overflow-wrap: anywhere;
-  font-feature-settings: normal;
 }
 
 :is(html[lang='ko'], [lang='ko']) :is(h1, h2, h3, h4, h5, h6) {
@@ -209,8 +258,8 @@ a:hover {
   text-decoration-color: var(--pen);
 }
 
-/* Links in running text need an underline you can see (WCAG 1.4.1): --line is ~1.4:1 against the paper,
-   --muted is 5.7:1 (light) / 6.2:1 (dark). Nav, cards and other UI links keep the faint --line. */
+/* Links in running text need an underline you can see (WCAG 1.4.1): --line is 1.3:1 against the paper
+   (1.7:1 in the dark theme), --muted is 5.7:1 / 6.2:1. Nav, cards and other UI links keep the faint --line. */
 .prose a,
 .intro a {
   text-decoration-color: var(--muted);
@@ -241,6 +290,11 @@ a:hover {
   clip: rect(0 0 0 0);
   clip-path: inset(50%);
   white-space: nowrap;
+  /* Never drawn, so its size is free: text-size audits count hidden names inside 0.72rem labels as small text */
+  font-size: 1rem;
+  /* A system font for all hidden text (language names, the tables behind the figures): a web font would
+     be downloaded, 14 to 31 KB a page, for text nobody sees */
+  font-family: system-ui, sans-serif;
 }
 
 .wrap {
@@ -343,13 +397,18 @@ a:hover {
   color: var(--band);
 }
 
-/* Section head in three parts: title / short text / action */
+/* Section head in three parts: title / short text / action. The action's column has a floor, so the
+   short text starts at the same x in every band whatever the width of the button. */
 .section-head {
   display: grid;
-  grid-template-columns: 1.2fr 1fr auto;
+  grid-template-columns: 1.2fr 1fr minmax(11rem, auto);
   gap: 1rem 2rem;
   align-items: end;
   margin-bottom: 2.5rem;
+}
+
+.section-head > .btn {
+  justify-self: end;
 }
 
 .section-head h2 {
@@ -367,6 +426,10 @@ a:hover {
   .section-head {
     grid-template-columns: 1fr;
     justify-items: start;
+  }
+
+  .section-head > .btn {
+    justify-self: start;
   }
 }
 
@@ -407,8 +470,12 @@ html[lang='ja'] .prose > p {
   text-justify: inter-character;
 }
 
+/* Only words of ten letters or more split: breaking shorter ones saves no lines on a phone */
 html[lang='en'] .prose > p {
   hyphens: auto;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  hyphenate-limit-chars: 10 4 4;
 }
 
 /* Korean is ragged right, also inside a Japanese page (as specific as the Japanese rule, and after it) */
@@ -435,6 +502,36 @@ html .prose[lang='ko'] > p {
   white-space: nowrap;
 }
 
+/* Long tokens (a setting name, a path, an address) wrap instead of widening the page on phones.
+   Only the reading containers: the top page and the cards keep their own line breaks. Grid and flex
+   children need min-width: 0, or the token still holds the track open. */
+.prose,
+.intro,
+.article-head__in,
+.toc,
+.article-pager,
+.logs,
+.figure {
+  overflow-wrap: anywhere;
+}
+
+:is(.article-head__in, .sheet-strip, .toc a, .article-pager a, .logs a, .flow, .panels, .panel, .node, .prose ul, .prose ol) > * {
+  min-width: 0;
+}
+
+/* Table cells keep their words whole; on a phone the table scrolls in its own box (on paper it stays a table) */
+.prose :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+@media screen and (max-width: 48rem) {
+  .prose table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
 /* Lists: no bullets. An em dash for unordered items, a two-digit mono number for ordered ones. */
 .prose ul,
 .prose ol {
@@ -451,6 +548,8 @@ html .prose[lang='ko'] > p {
 
 .prose ul > li::before {
   content: '—';
+  /* The dash is a drawing, not a word: the empty alternative keeps screen readers from reading it out */
+  content: '—' / '';
   position: absolute;
   left: 0;
   color: var(--muted);
@@ -738,11 +837,11 @@ html .prose[lang='ko'] > p {
 
 .article-layout {
   display: flex;
-  flex-wrap: wrap-reverse;
-  /* wrap-reverse swaps the cross axis, so flex-start would sink the contents to the line's bottom;
-     start keeps them at the top beside the body */
+  /* The contents come first in the markup: above the body on phones, and focused and read there.
+     row-reverse puts them on the right where both fit in one row. */
+  flex-flow: row-reverse wrap;
+  justify-content: flex-end;
   align-items: flex-start;
-  align-items: start;
   gap: var(--space-12);
   padding-block: clamp(32px, 6vw, 64px);
 }
@@ -784,7 +883,7 @@ html .prose[lang='ko'] > p {
 .toc a {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
-  padding-block: var(--space-2);
+  padding-block: var(--space-3);
   border-top: var(--rule-hair) solid var(--line);
   color: var(--muted);
   text-decoration: none;
@@ -1209,8 +1308,70 @@ html .prose[lang='ko'] > p {
   animation-delay: calc(var(--reveal-step, 0) * var(--stagger-layer));
 }
 
-/* Printing never scrolls, so blocks still waiting would print blank: show them in their final state */
+/* Forced colours drop the painted background, so the rule takes the text colour */
+@media (forced-colors: active) {
+  .rule-draw::before {
+    background: CanvasText;
+  }
+}
+
+/* Printing: PAPER values from either theme, since browsers drop the background and keep the ink.
+   The blueprint band becomes paper too. */
 @media print {
+  :root,
+  :root[data-theme='dark'] {
+    --paper: #efece5;
+    --surface: #e4e0d6;
+    --panel: #d9d4c8;
+    --ink: #121211;
+    --muted: #5e5b54;
+    --line: #d2cdc1;
+    --pen: #1f3dff;
+    --band: var(--paper);
+    --band-ink: var(--ink);
+    --band-muted: var(--muted);
+    --band-pen: var(--pen);
+    --ramp-0: #1f3dff;
+    --ramp-1: #6e7fd6;
+    --ramp-2: #c9b9a0;
+    --ramp-3: #e0652e;
+    --ramp-4: #b0300a;
+    --grid-line: rgb(18 18 17 / 0.045);
+    --grid-line-panel: rgb(18 18 17 / 0.06);
+    --accent-soft: rgb(31 61 255 / 0.1);
+    color-scheme: light;
+  }
+
+  /* Nothing to click on paper */
+  .skip,
+  .site-header nav,
+  .site-header .lang,
+  .foot-controls,
+  .article-pager {
+    display: none !important;
+  }
+
+  .card,
+  .work-steps__list li,
+  .specs > div {
+    break-inside: avoid;
+  }
+
+  /* A heading stays with what it heads */
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  /* Paper-coloured text needs its ink ground */
+  .btn,
+  .tag--done,
+  .note--caution .note__label span {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Printing never scrolls, so blocks still waiting would print blank: show them in their final state */
   [data-reveal='pending'] {
     opacity: 1;
     transform: none;
@@ -1233,6 +1394,32 @@ html .prose[lang='ko'] > p {
 }
 
 ::view-transition-new(root) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-standard);
+}
+
+/* The header (Base.astro: view-transition-name, held only between two pages at the top) keeps its place
+   and its ink through the switch. Its group is not animated, and where both pages show it the new one
+   simply replaces the old: nothing fades, only the underline of the current section changes. When one
+   side has no header to show (a scrolled page), the other side's fades with its page as before. */
+::view-transition-group(site-header) {
+  animation: none;
+}
+
+::view-transition-old(site-header):not(:only-child) {
+  display: none;
+}
+
+::view-transition-new(site-header):not(:only-child) {
+  animation: none;
+}
+
+::view-transition-old(site-header):only-child {
+  animation-duration: var(--dur-fast);
+  animation-timing-function: var(--ease-standard);
+}
+
+::view-transition-new(site-header):only-child {
   animation-duration: var(--dur-base);
   animation-timing-function: var(--ease-standard);
 }

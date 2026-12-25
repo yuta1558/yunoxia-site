@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../../../layouts/Base.astro';
 import WorkPage from '../../../components/WorkPage.astro';
+import { breadcrumbList } from '../../../lib/jsonld.mjs';
 
 export async function getStaticPaths() {
   const works = await getCollection('worksKo');
@@ -9,8 +10,16 @@ export async function getStaticPaths() {
 }
 
 const { work } = Astro.props;
+// The trail WorkPage shows (tests/e2e/log.spec.mjs compares the two)
+const trail = [
+  // The Japanese pages, as in the visible trail: Korean has no top page or Works list of its own,
+  // and the trail says so with "(ja)"
+  { label: 'yunoxia', href: '/' },
+  { label: 'Works (ja)', href: '/works/' },
+  { label: work.data.title },
+];
 ---
 
-<Base title={work.data.title} description={work.data.description ?? work.data.summary}>
+<Base title={work.data.title} description={work.data.description ?? work.data.summary} jsonLd={breadcrumbList(trail, Astro.site)}>
   <WorkPage work={work} lang="ko" />
 </Base>

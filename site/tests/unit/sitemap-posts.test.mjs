@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { onRequestGet } from '../../functions/sitemap-posts.xml.js';
 
-const request = new Request('https://yunoxia.one/sitemap-posts.xml');
+// Served on another host: the URLs still name the site
+const request = new Request('https://yunoxia-next.pages.dev/sitemap-posts.xml');
 const db = (results, fail = false) => ({
   prepare: () => ({
     all: async () => {

@@ -1,7 +1,7 @@
 // node --test tests/unit — structured data never names a person and never throws on a bad date.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blogPosting, jsonLdString } from '../../src/lib/jsonld.mjs';
+import { blogPosting, breadcrumbList, jsonLdString } from '../../src/lib/jsonld.mjs';
 
 const url = 'https://yunoxia.one/log/p/x/';
 
@@ -30,4 +30,16 @@ test('no author or person, and < cannot close the script tag', () => {
   const s = jsonLdString(blogPosting({ title: '</script><b>', date: '2026-10-18', url }));
   assert.doesNotMatch(s, /author|Person|publisher/);
   assert.doesNotMatch(s, /</);
+});
+
+test('breadcrumbList numbers the trail, makes hrefs absolute and gives the page itself no item', () => {
+  const items = [{ label: 'yunoxia', href: '/' }, { label: 'Log', href: '/log/' }, { label: '</script>' }];
+  const data = breadcrumbList(items, 'https://yunoxia.one');
+  assert.equal(data['@type'], 'BreadcrumbList');
+  assert.deepEqual(data.itemListElement, [
+    { '@type': 'ListItem', position: 1, name: 'yunoxia', item: 'https://yunoxia.one/' },
+    { '@type': 'ListItem', position: 2, name: 'Log', item: 'https://yunoxia.one/log/' },
+    { '@type': 'ListItem', position: 3, name: '</script>' },
+  ]);
+  assert.doesNotMatch(jsonLdString(data), /</);
 });

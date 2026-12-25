@@ -128,3 +128,11 @@ export async function getNeighbours(db, post) {
   ]);
   return { prev: prev || null, next: next || null };
 }
+
+// The first CMS post: the one that follows the Markdown archive. Same order as getNeighbours.
+export async function getOldestPublished(db) {
+  const row = await db
+    .prepare("SELECT slug, title, published_at FROM posts WHERE status = 'published' AND published_at IS NOT NULL ORDER BY published_at ASC, slug ASC LIMIT 1")
+    .first();
+  return row || null;
+}

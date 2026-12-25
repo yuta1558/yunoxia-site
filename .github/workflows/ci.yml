@@ -1,5 +1,6 @@
 # Unit tests, build and the e2e suite (privacy, one h1, page errors, fallbacks) on every pull
-# request and on main. The Claude review reads code; this checks that it runs.
+# request and on main, then the tests of what only Cloudflare Pages does (Functions, _redirects)
+# on a local wrangler. The Claude review reads code; this checks that it runs.
 name: CI
 
 on:
@@ -35,3 +36,5 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # wrangler pages dev with a throwaway local D1 (scripts/test-pages.mjs); astro preview above runs no Functions
+      - run: npm run test:pages

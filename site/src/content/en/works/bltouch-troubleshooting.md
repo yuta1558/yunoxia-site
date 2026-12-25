@@ -8,7 +8,7 @@ tags: [Klipper, BLTouch, Translation]
 
 ## Take it apart.
 
-When a BLTouch probe pin won't deploy under Klipper, or triggers falsely, the information is scattered across forum threads. There are several possible causes, and treating only the symptom tends to send you the long way round.
+Information on a BLTouch probe pin that won't deploy under Klipper, or that triggers falsely, is scattered across forum threads. There are several possible causes, and treating only the symptom tends to send you the long way round.
 
 ## Understand it.
 

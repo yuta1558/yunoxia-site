@@ -1,7 +1,8 @@
 // End-to-end checks against the built site. Run: npm run build && npm run test:e2e
 import { defineConfig } from '@playwright/test';
 
-const PORT = 4399;
+// E2E_PORT lets several checkouts (git worktrees) run the suite at once without sharing a preview server
+const PORT = Number(process.env.E2E_PORT) || 4399;
 // Prefer the Chromium Playwright manages; CHROMIUM_PATH overrides it (e.g. a preinstalled browser).
 const executablePath = process.env.CHROMIUM_PATH || undefined;
 

@@ -6,6 +6,19 @@ export function fetchAsset(context, path) {
   return context.env.ASSETS.fetch(new URL(path, context.request.url));
 }
 
+/**
+ * The static file behind a Function that adds CMS data to it (context.next()), asked for without the
+ * visitor's validators. With them the asset store answers 304 for a file the visitor's cache holds, and a
+ * feed reader that subscribed before the first CMS post would never be sent one. The price: these paths
+ * send the whole body every time, also while there is nothing to add.
+ */
+export function staticPage(context) {
+  const headers = new Headers(context.request.headers);
+  headers.delete('If-None-Match');
+  headers.delete('If-Modified-Since');
+  return context.next(new Request(context.request, { headers }));
+}
+
 // Astro scopes component styles with a data-astro-cid-* attribute. Copy it from an existing
 // element so injected markup picks up the same scoped styles.
 export function scopeAttrs(element) {

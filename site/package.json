@@ -10,6 +10,7 @@
     "check": "astro check",
     "test:unit": "node --test \"tests/unit/*.test.mjs\"",
     "test:e2e": "playwright test",
+    "test:pages": "node scripts/test-pages.mjs",
     "test": "npm run test:unit && npm run build && npm run test:e2e",
     "admin": "node scripts/build-admin.mjs"
   },

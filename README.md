@@ -10,6 +10,7 @@ npm install
 npm run dev      # local dev server
 npm run build    # → site/dist
 npm run test:unit && npm run test:e2e
+npm run test:pages   # what only Pages Functions and _redirects do (needs the build)
 ```
 
 Deployment, the domain and the CMS setup are described in [`site/DEPLOY.md`](site/DEPLOY.md). Guidance for AI assistants is in [`CLAUDE.md`](CLAUDE.md).

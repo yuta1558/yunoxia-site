@@ -1,6 +1,7 @@
 ---
 // The top page, shared by / and /en/. Bands stacked full width:
-// hero panel → Works cards → Research band (dark) → numbers → Log.
+// hero panel (motto, one lead that names the subject) → Works cards →
+// Research band (dark: the claim, linework, its four readings, the way in) → Log → the person.
 import { getCollection } from 'astro:content';
 import TopScene from '../scene/TopScene.astro';
 import WorkCards from './WorkCards.astro';
@@ -8,6 +9,8 @@ import SpecList from './SpecList.astro';
 import Phrases from './Phrases.astro';
 import { contour } from './toolpath';
 import { type Lang, localPath } from '../i18n/ui';
+import { topWorks } from '../lib/top-works.mjs';
+import { sheetOf } from '../lib/sheet.mjs';
 
 interface Props {
   // The top page exists in Japanese and English only
@@ -15,59 +18,72 @@ interface Props {
 }
 
 const { lang } = Astro.props;
-const works = (await getCollection(lang === 'en' ? 'worksEn' : 'works'))
-  .sort((a, b) => +b.data.updated - +a.data.updated)
-  .slice(0, 3);
+// Three works, chosen by a rule (lib/top-works.mjs): newest first, works about this site last
+const works = topWorks(await getCollection(lang === 'en' ? 'worksEn' : 'works'));
 const logs = (await getCollection('log')).sort((a, b) => +b.data.date - +a.data.date).slice(0, 3);
 const fmt = (d: Date) => d.toISOString().slice(0, 10).replaceAll('-', '.');
+// The hero's sheet label: the number and the total are counted in lib/sheet.mjs, as in the footer's bottom row
+const sheet = `Sheet ${sheetOf('/')}`;
 
-// Every number here comes from the Research page; nothing is decorative
+// Every number here comes from the Research page, with its unit and its condition; nothing is decorative.
+// tests/e2e/top.spec.mjs checks each reading against the Research page of the same language.
+// The readings stand above the line that says what a 「方言」 (dialect) is, so they call the four publishers
+// what the first reading calls them: 「系統」 / "sources", as Research counts them.
 const t = {
   ja: {
     h1: ['分解して、', '理解して、', '作り替える。'],
+    // Whose site, and about what, one line each. The field is named as About names it.
+    lead: ['ゆーの制作と研究。', '軸は 3D プリンティング。'],
     heroCta: '作ったものを見る',
     steps: ['01 分解 — 造形物を層のかたまりに分ける', '02 理解 — 一層ずつ測り、形を数値にする', '03 作り替え — 測った形を描き直し、刷り直す'],
-    sheet: 'Sheet 01 / 04 — yunoxia、ゆーの制作と研究',
     worksTitle: ['作ったもの。', '直したもの。'],
     worksText: '既製品や仕組みを開けて中を見て、物理量に分けて理解し、他の人も使える道具にする。その記録。',
     worksCta: 'Works 一覧',
-    statement: ['7,000 件を超える', '公開プロファイルを読んだ。', '同じフィラメントでも、', '最大体積流量は', '2.5 倍までずれる。'],
+    // A nested phrase breaks inside only when it does not fit a line on its own (phones).
+    // The inner break is a phrase boundary too: a particle stays with its noun (「フィラメントでも、」).
+    statement: ['7,000 件を超える', ['公開プロファイルを', '読んだ。'], ['同じ', 'フィラメントでも、'], ['公式設定の', '最大体積流量は'], '2.5 倍までずれる。'],
     researchText: 'スライサーの方言のあいだで、フィラメントの設定を物理量を介して変換する研究。',
+    // The talk, in the Research page's words; kept on one line where it fits
+    researchTalk: 'ぎんなん学会 2026 で口頭発表。',
     researchCta: '研究を読む',
-    numbersTitle: '数字で見る。',
-    numbersText: '分かったことは、単位の付いた数字で残す。',
     specs: [
-      { v: '7,000', u: '+', l: 'Profiles', t: '分析した公開プロファイル。4 系統、2026 年 7 月時点。' },
-      { v: '2.5', u: '×', l: 'Spread', t: '同じフィラメントの最大体積流量が、4 系統でずれる最大の幅。' },
-      { v: '220', u: '°C', l: 'Nozzle', t: '温度は方言をまたいで一致する。Prusa 34 件中 20 件、Bambu 21 件中 20 件。' },
-      { v: '84.9 → 57.7', u: '分', l: 'Print time', t: '変換したプロファイルでの造形時間。差の 8 割超は冷却の閾値から。' },
+      { v: '7,000', u: '+', l: 'Profiles', t: '分析した公開プロファイル。公開元は 4 系統、2026 年 7 月時点。' },
+      { v: '2.5', u: '×', l: 'Spread', t: '同じフィラメントの公式設定で、最大体積流量が 4 系統のあいだでずれる最大の幅。' },
+      { v: '220', u: '°C', l: 'Nozzle', t: '温度は系統をまたいで一致する。Prusa 34 件中 20 件、Bambu 21 件中 20 件。' },
+      { v: '84.9 → 57.7', u: '分', l: 'Print time', t: '既存プロファイルと、変換したプロファイルの造形時間。差の 8 割超は冷却の閾値から。' },
     ],
     logTitle: '記録。',
     logText: '作っているものの途中経過と、考えたこと。',
     logCta: 'Log 一覧',
+    // The page ends on the person: two lines of 「進め方。」 on About
+    aboutTitle: '作っている人。',
+    aboutText: ['計測してから最適化する。', '動機はロマンや面白さが先で、', '実用は後からついてくる。'],
+    aboutCta: 'ゆーについて',
   },
   en: {
     h1: ['Take it apart.', 'Understand it.', 'Remake it.'],
+    lead: ['Making and research by Yu,', 'centred on 3D printing.'],
     heroCta: 'See the work',
-    steps: ['01 Take apart — split the part into blocks of layers', '02 Understand — measure each layer, turn the shape into numbers', '03 Remake — redraw the profile and print it again'],
-    sheet: 'Sheet 01 / 04 — yunoxia, making and research by Yu',
+    steps: ['01 Take apart — split the part into blocks of layers', '02 Understand — measure each layer, turn the shape into numbers', '03 Remake — redraw the measured shape and print it again'],
     worksTitle: ['Things made.', 'Things fixed.'],
-    worksText: 'Open up products and systems, break them down into physical quantities, and turn what I learn into tools others can use.',
+    worksText: 'I open up products and systems, break them down into physical quantities, and turn what I learn into tools others can use. This is the record.',
     worksCta: 'All works',
-    statement: ['I read more than ', '7,000 public profiles.', 'For the same filament,', 'max volumetric flow', 'differs by up to 2.5×.'],
+    statement: ['I read more than', '7,000 public profiles.', 'For the same filament,', ['the official', 'max volumetric flow'], 'differs by up to 2.5×.'],
     researchText: 'Converting filament profiles between slicer dialects through physical quantities.',
+    researchTalk: 'Oral presentation at Ginnan Gakkai 2026.',
     researchCta: 'Read the research',
-    numbersTitle: 'In numbers.',
-    numbersText: 'What I learn is kept as numbers with units.',
     specs: [
       { v: '7,000', u: '+', l: 'Profiles', t: 'Public profiles analysed, from four sources, as of July 2026.' },
-      { v: '2.5', u: '×', l: 'Spread', t: 'Largest gap in max volumetric flow for the same filament across the four sources.' },
-      { v: '220', u: '°C', l: 'Nozzle', t: 'Temperature agrees across dialects: 20 of 34 Prusa profiles, 20 of 21 Bambu.' },
-      { v: '84.9 → 57.7', u: 'min', l: 'Print time', t: 'Print time with the converted profile; over 80% of the gap is the cooling threshold.' },
+      { v: '2.5', u: '×', l: 'Spread', t: 'Largest gap in the official max volumetric flow for the same filament across the four sources.' },
+      { v: '220', u: '°C', l: 'Nozzle', t: 'Temperature agrees across sources: 20 of 34 Prusa profiles, 20 of 21 Bambu.' },
+      { v: '84.9 → 57.7', u: 'min', l: 'Print time', t: 'Existing profile to converted profile. Over 80% of the gap comes from the cooling threshold.' },
     ],
     logTitle: 'Log.',
     logText: 'Notes on work in progress, in Japanese.',
     logCta: 'All entries',
+    aboutTitle: 'Who makes this.',
+    aboutText: ['Measure before optimising.', 'Curiosity and the fun of it come first;', 'usefulness follows.'],
+    aboutCta: 'About Yu',
   },
 }[lang];
 
@@ -88,9 +104,18 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
         </>
       ))}
     </h1>
+    {/* Outside the h1: the scene recolours the h1's spans, and the lead is not part of the motto */}
+    <p class="hero__lead">
+      {t.lead.map((line, i) => (
+        <>
+          {i > 0 && lang === 'en' && ' '}
+          <span>{line}</span>
+        </>
+      ))}
+    </p>
     <a class="btn btn--light" href={localPath(lang, '/works/')}>{t.heroCta}</a>
   </div>
-  <p class="hero__sheet meta">{t.sheet}</p>
+  <p class="hero__sheet meta">{sheet}</p>
 </section>
 
 <section class="band-section">
@@ -108,20 +133,13 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
     {xray.map((i) => <path d={contour(i, 300, 240, 7, 230 - i * 3)} style={`opacity:${(0.12 + (i / 30) * 0.6).toFixed(3)}`} />)}
     {xray.map((i) => <path class="b" d={contour(i, 300, 240, 7, 120 + i * 2)} style={`opacity:${(0.08 + (i / 30) * 0.4).toFixed(3)}`} />)}
   </svg>
+  {/* The readings come before the button: claim, proof, then the way in */}
+  <SpecList items={t.specs} />
   <div class="section-head">
     <h2>Research.</h2>
-    <p>{t.researchText}</p>
+    <p class="phrases">{t.researchText}{lang === 'en' && ' '}<span>{t.researchTalk}</span></p>
     <a class="btn btn--outline" href={localPath(lang, '/research/')}>{t.researchCta}</a>
   </div>
-</section>
-
-<section class="band-section">
-  <div class="section-head">
-    <h2>{t.numbersTitle}</h2>
-    <p>{t.numbersText}</p>
-    <span></span>
-  </div>
-  <SpecList items={t.specs} />
 </section>
 
 <section class="band-section">
@@ -140,6 +158,15 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
       </li>
     ))}
   </ul>
+</section>
+
+{/* Its own section: a Function rewrites ul.logs above on / and /en/ */}
+<section class="band-section closing">
+  <div class="section-head">
+    <h2>{t.aboutTitle}</h2>
+    <p class="phrases"><Phrases parts={t.aboutText} lang={lang} /></p>
+    <a class="btn btn--line" href={localPath(lang, '/about/')}>{t.aboutCta}</a>
+  </div>
 </section>
 
 <style>
@@ -194,6 +221,25 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
     color: var(--pen);
   }
 
+  /* The lead under the motto: whose site this is and what it is about. Body type, no motion. */
+  .hero__lead {
+    /* half the gap towards the h1, the full gap before the button */
+    margin-top: -1rem;
+    font-size: 1rem;
+    line-height: 1.9;
+    color: var(--ink);
+  }
+
+  /* Two lines at every width, like the motto's three. Left to wrap, the line count hung on the
+     font in use (two lines or one at 412px), and the page below moved when the web font arrived. */
+  .hero__lead span {
+    display: block;
+  }
+
+  :global(html[lang='en']) .hero__lead {
+    line-height: 1.7;
+  }
+
   .hero__sheet {
     position: absolute;
     left: 1.25rem;
@@ -221,10 +267,12 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
     letter-spacing: -0.045em;
   }
 
+  /* Capped, so the claim above and its readings below share a screen on a laptop */
   .xray {
     display: block;
     width: 100%;
-    margin: clamp(2rem, 6vw, 4rem) 0;
+    max-height: min(30vh, 15rem);
+    margin: clamp(1.5rem, 4vw, 2.5rem) 0;
   }
 
   .xray path {
@@ -235,6 +283,13 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
 
   .xray path.b {
     stroke: var(--band-pen);
+  }
+
+  /* The four readings on the band: rule and numerals in the band's ink, label, unit and text in its muted */
+  .dark :global(.specs) {
+    --rule-color: var(--band-ink);
+    --muted: var(--band-muted);
+    margin-bottom: clamp(2.5rem, 7vw, 4.5rem);
   }
 
   .dark .section-head {
@@ -288,9 +343,33 @@ const xray = Array.from({ length: 30 }, (_, i) => i);
       padding: 0 1.25rem 3.5rem;
     }
 
+    /* 13vw is the h1's size at 320px, so nothing changes at the default text size. With the browser's text size at 200 %
+       the Japanese lines stay inside the panel; the English ones only from about 356px (below, the end of "apart." is cut, at 320px "Understand it." too) */
+    h1 {
+      font-size: min(var(--step-4), 13vw);
+    }
+
     .logs a {
       flex-direction: column;
       gap: 0.25rem;
+    }
+  }
+
+  /* A phone on its side: the drawing beside the words, or the first screen is the drawing alone.
+     Equal columns: the h1 keeps its three lines at 667px, and the drawing fits the short screen. */
+  @media (max-width: 48rem) and (orientation: landscape) {
+    .hero {
+      grid-template-columns: 1fr 1fr;
+      align-content: center;
+    }
+
+    .hero__art {
+      padding: 1rem;
+    }
+
+    .hero__copy {
+      gap: 1.5rem;
+      padding: 1rem 1rem 3rem 0;
     }
   }
 </style>

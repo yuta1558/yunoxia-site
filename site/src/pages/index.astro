@@ -1,8 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
 import Home from '../components/Home.astro';
+
+// The page's own description: the subject and what a searcher would type. The title keeps the motto.
+const description =
+  'ゆーの制作と研究の記録。3D プリンティングを軸に、CoreXY 機の改造、Klipper 環境での BLTouch の不具合の切り分け、スライサーのあいだでフィラメント設定を変換する研究を載せています。';
 ---
 
-<Base>
+<Base description={description}>
   <Home lang="ja" />
 </Base>

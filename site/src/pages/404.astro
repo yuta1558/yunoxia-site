@@ -18,13 +18,17 @@ import Base from '../layouts/Base.astro';
       <text x="140" y="80" text-anchor="middle">LAYER 404 · NOT PRINTED</text>
     </svg>
     <div class="missing__copy">
-      <p class="eyebrow">Error 404 · Page not found</p>
+      {/* The label is English on this Japanese page: say so */}
+      <p class="eyebrow" lang="en">Error 404 · Page not found</p>
       <h1 class="page-title phrases"><span>この層は、</span><br /><span>まだ積まれていない。</span></h1>
-      <p class="missing__text">ページが移動したか、URL が違う。作ったものの一覧から探せる。</p>
+      {/* Two sentences: the line breaks between them, not inside one */}
+      <p class="missing__text phrases"><span>ページが移動したか、URL が違う。</span><span>作ったものの一覧から探せる。</span></p>
       <p class="missing__actions">
         <a class="btn btn--dark" href="/">トップに戻る</a>
         <a class="btn btn--line" href="/works/">作ったものを見る</a>
       </p>
+      {/* Every missing URL gets this one page, /en/ ones included: one line for readers of English */}
+      <p class="missing__en" lang="en">This layer isn't printed yet. The page has moved, or the URL is wrong. Start from the <a href="/en/">English top page</a>, or <a href="/en/works/">see the work</a>.</p>
     </div>
   </section>
 </Base>
@@ -90,5 +94,25 @@ import Base from '../layouts/Base.astro';
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
+  }
+
+  /* The secondary line: smaller, muted, and no wider than the Japanese text above it. English only, so the stack
+     leaves Zen Kaku out: its preloaded Latin file lands before Geist and would wrap the line a second time */
+  .missing__en {
+    max-width: 28em;
+    font-family: 'Geist Variable', 'Geist Fallback', 'Geist Fallback Roboto', system-ui, sans-serif;
+    font-size: 0.95rem;
+    line-height: 1.7;
+    letter-spacing: 0;
+    color: var(--muted);
+  }
+
+  /* Links in running text: the underline of .prose a (WCAG 1.4.1) */
+  .missing__en a {
+    text-decoration-color: var(--muted);
+  }
+
+  .missing__en a:hover {
+    text-decoration-color: var(--pen);
   }
 </style>

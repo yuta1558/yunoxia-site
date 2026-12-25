@@ -9,6 +9,7 @@ import '@fontsource/zen-kaku-gothic-new/300.css';
 import '@fontsource/zen-kaku-gothic-new/400.css';
 import '@fontsource/zen-kaku-gothic-new/700.css';
 import Lab from './_LabLayout.astro';
+import { sheetOf } from '../../lib/sheet.mjs';
 
 const works = [
   { n: '01', title: 'LPD8 DMX Kit', line: 'ノブを一つずつ回していた照明を、パッド一押しに。', status: 'Done', date: '2026.10.18', fresh: true },
@@ -54,7 +55,7 @@ const contour = (i: number, cx: number, base: number, step: number, amp: number)
         <h1>分解して、<br />理解して、<br /><span class="pen">作り替える。</span></h1>
         <a class="btn light" href="#">作ったものを見る</a>
       </div>
-      <p class="hero__sheet small">Sheet 01 / 04 — yunoxia, ゆーの制作と研究</p>
+      <p class="hero__sheet small">Sheet {sheetOf('/')} — yunoxia, ゆーの制作と研究</p>
     </section>
 
     <!-- Section head in three parts, as Even Realities sets it -->
@@ -238,7 +239,6 @@ const contour = (i: number, cx: number, base: number, step: number, amp: number)
   h1,
   h2 {
     font-weight: 300;
-    font-feature-settings: 'palt' 1;
     margin: 0;
   }
 
@@ -470,7 +470,6 @@ const contour = (i: number, cx: number, base: number, step: number, amp: number)
     font-size: clamp(1.8rem, 4vw, 3.5rem);
     line-height: 1.15;
     letter-spacing: -0.045em;
-    font-feature-settings: 'palt' 1;
   }
 
   .xray {

@@ -79,6 +79,13 @@ const layers = 24;
     fill: var(--pen);
   }
 
+  /* On a phone the dimension's figures would be 4 to 6px tall: keep the dimension line, drop the text */
+  @media (max-width: 48rem) {
+    .top-scene__fallback text {
+      display: none;
+    }
+  }
+
   /* Caption for the current step; empty until the scene runs */
   .top-scene__step {
     position: absolute;

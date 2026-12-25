@@ -1,6 +1,6 @@
 // Structure, privacy, fallbacks and progressive loading of the built site (dist/).
 import { test, expect } from '@playwright/test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { FORBIDDEN } from '../../scripts/forbidden.mjs';
 
 const langOfPath = (path) => (path.startsWith('/en/') ? 'en' : path.startsWith('/ko/') ? 'ko' : 'ja');
@@ -35,15 +35,32 @@ test('no page contains the owner’s real name, employer or location', async ({ 
   }
 });
 
+// The rules of public/_redirects: [source, target, status]
+const redirects = readFileSync('public/_redirects', 'utf8')
+  .split('\n')
+  .filter((l) => l.trim() && !l.startsWith('#'))
+  .map((l) => l.trim().split(/\s+/));
+
 // Local targets of public/_redirects must be served (astro preview does not apply the redirects themselves)
 test('redirect targets exist', async ({ request }) => {
-  const targets = readFileSync('public/_redirects', 'utf8')
-    .split('\n')
-    .filter((l) => l.trim() && !l.startsWith('#'))
-    .map((l) => l.trim().split(/\s+/)[1])
-    .filter((t) => t.startsWith('/'));
+  const targets = redirects.map((rule) => rule[1]).filter((t) => t.startsWith('/'));
   expect(targets.length).toBeGreaterThan(0);
   for (const t of new Set(targets)) expect((await request.get(t)).status(), t).toBe(200);
+});
+
+// On Pages a rule wins over a page at the same path, and astro preview applies no rule: a page built
+// later at /ko/ or /en/log/ would pass every other test here and never be served.
+test('no redirect rule hides a built page', () => {
+  // /index.html is the built top page under its file name: that rule sends it to its own address
+  const sources = redirects.map((rule) => rule[0]).filter((s) => s !== '/index.html');
+  expect(sources.length).toBeGreaterThan(0);
+  for (const source of sources) {
+    const bare = source.replace(/\/$/, '');
+    const built = [`dist${source}`, `dist${bare}/index.html`, `dist${bare}.html`].filter(
+      (file) => existsSync(file) && statSync(file).isFile(),
+    );
+    expect(built, `${source} is a rule in public/_redirects and a built page: delete the rule`).toEqual([]);
+  }
 });
 
 test('sitemap-index.xml references the CMS posts sitemap', () => {
@@ -371,7 +388,7 @@ test('the Korean Works page: Korean type, its own font subset, and the language 
   expect(files.length).toBeGreaterThan(0);
   for (const f of files) expect((await request.head(href.replace(/ko\.css$/, f))).ok(), f).toBe(true);
   // Footer switch: JA / EN / KO with KO current; Japanese pages do not load Pretendard
-  await expect(page.locator('.foot-controls .seg').first().locator('[aria-current]')).toHaveText('KO');
+  await expect(page.locator('.foot-controls .seg').first().locator('[aria-current]')).toHaveText('KO — 한국어 (현재 페이지)');
   await page.goto('/works/bltouch-troubleshooting/');
   await expect(page.locator('.foot-controls .seg').first()).toContainText('KO');
   await expect(page.locator('link[href*="pretendard"]')).toHaveCount(0);

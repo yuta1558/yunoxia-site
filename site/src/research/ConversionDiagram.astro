@@ -1,12 +1,16 @@
 ---
 // 2 段変換の構造図。スマホでも文字が潰れないよう、SVG ではなく HTML の段組みで描き、矢印だけ SVG にしている。
+import FigCaption from './FigCaption.astro';
+
 interface Props {
+  /** figure number on the page */
+  fig: number;
   lang?: 'ja' | 'en';
 }
-const { lang = 'ja' } = Astro.props;
+const { fig, lang = 'ja' } = Astro.props;
 const t = {
   ja: {
-    caption: '変換の流れ',
+    caption: '変換の流れ。',
     input: '入力',
     source: '元の方言',
     sourceSub: 'Bambu Lab / Prusa / Polymaker / OrcaSlicer の公開プロファイル',
@@ -23,10 +27,10 @@ const t = {
     ],
   },
   en: {
-    caption: 'How the conversion flows',
+    caption: 'How the conversion flows.',
     input: 'Input',
     source: 'Source dialect',
-    sourceSub: 'Published profiles from Bambu Lab / Prusa / Polymaker / OrcaSlicer',
+    sourceSub: 'Public profiles from Bambu Lab / Prusa / Polymaker / OrcaSlicer',
     middle: 'Intermediate',
     physics: 'Physical quantities',
     output: 'Output',
@@ -44,8 +48,6 @@ const { quantities, classes } = t;
 ---
 
 <figure class="diagram">
-  <figcaption class="meta">{t.caption}</figcaption>
-
   <div class="flow">
     <div class="node">
       <p class="eyebrow">{t.input}</p>
@@ -84,15 +86,13 @@ const { quantities, classes } = t;
       </div>
     ))}
   </dl>
+
+  <FigCaption fig={fig}>{t.caption}</FigCaption>
 </figure>
 
 <style>
   .diagram {
     margin: 0;
-  }
-
-  figcaption {
-    margin-bottom: 1rem;
   }
 
   .flow {

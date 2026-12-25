@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import WorkPage from '../../components/WorkPage.astro';
+import { breadcrumbList } from '../../lib/jsonld.mjs';
 
 export async function getStaticPaths() {
   const works = await getCollection('works');
@@ -9,8 +10,14 @@ export async function getStaticPaths() {
 }
 
 const { work } = Astro.props;
+// The trail WorkPage shows (tests/e2e/log.spec.mjs compares the two)
+const trail = [
+  { label: 'yunoxia', href: '/' },
+  { label: 'Works', href: '/works/' },
+  { label: work.data.title },
+];
 ---
 
-<Base title={work.data.title} description={work.data.description ?? work.data.summary}>
+<Base title={work.data.title} description={work.data.description ?? work.data.summary} jsonLd={breadcrumbList(trail, Astro.site)}>
   <WorkPage work={work} lang="ja" />
 </Base>

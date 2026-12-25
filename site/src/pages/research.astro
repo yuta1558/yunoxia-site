@@ -6,65 +6,59 @@ import ProfileDensity from '../research/ProfileDensity.astro';
 import ProfileSpace from '../research/ProfileSpace.astro';
 ---
 
-<Base title="Research" description="スライサー方言のあいだでフィラメントプロファイルを変換する研究。物理量を中間表現にした 2 段変換。">
+<Base title="Research" description="スライサー方言のあいだでフィラメントプロファイルを変換する研究。7,000 件を超える公開プロファイルを分析し、物理量を中間表現にした 2 段変換を実機で検証しました。">
   <article class="wrap page">
     <p class="eyebrow">Research</p>
-    <h1 class="page-title phrases"><span>スライサー方言のあいだで、</span><span>フィラメント</span><span>プロファイルを</span><span>変換する。</span></h1>
+    <h1 class="page-title phrases"><span>スライサー方言の</span><span>あいだで、</span><span>フィラメント</span><span>プロファイルを</span><span>変換する。</span></h1>
 
     <div class="prose">
-      <p>
-        Bambu Lab、Prusa、Polymaker、OrcaSlicer は、それぞれ独自の書き方（方言）でフィラメントの設定を公開しています。
-        これを別の機種の設定へ、体系的に変換できるかを調べています。調べた範囲では、先行研究のない課題です。
-      </p>
+      {/* One source line per paragraph: a line break in the source shows as a gap between Japanese sentences */}
+      <p>Bambu Lab、Prusa、Polymaker、OrcaSlicer は、それぞれ独自の書き方（方言）でフィラメントの設定（プロファイル）を公開しています。これを別の機種の設定へ、体系的に変換できるかを調べています。調べた範囲では、先行研究のない課題です。</p>
 
-      <h2>方法。</h2>
-      <p>
-        公開されている 7,000 件を超えるプロファイル（4 系統、2026 年 7 月時点）を分析しました。変換は 2 段で行います。
-        元の方言をいったん物理的な中間表現（体積流量、熱履歴、ビード形状、冷却速度）に直し、そこから目的の方言に書き出します。
-        パラメータは、材料に固有のもの、機械に固有のもの、両者の相互作用の 3 種類に分けて扱います。
-      </p>
+      <h2 id="method">方法。</h2>
+      <p>公開されている <span class="nw">7,000 件</span>を超えるプロファイル（<span class="nw">4 系統</span>、<span class="nw">2026 年 7 月時点</span>）を分析しました。変換は <span class="nw">2 段</span>で行います。元の方言をいったん物理的な中間表現（体積流量、熱履歴、ビード形状、冷却速度）に直し、そこから目的の方言に書き出します。パラメータは、材料に固有のもの、機械に固有のもの、両者の相互作用の <span class="nw">3 種類</span>に分けて扱います。</p>
     </div>
 
     <div class="figure">
-      <ConversionDiagram />
+      <ConversionDiagram fig={1} />
     </div>
 
     <div class="prose">
-      <h2>分かったこと。</h2>
+      <h2 id="findings">分かったこと。</h2>
       <ul>
-        <li>同じフィラメントでも、公式設定の最大体積流量は 4 系統のあいだで最大 2.5 倍ずれる。</li>
-        <li>ノズル温度は方言をまたいで一致する（220 °C：Prusa 34 件中 20 件、Bambu 21 件中 20 件）。</li>
+        <li>同じフィラメントでも、公式設定の最大体積流量は <span class="nw">4 系統</span>のあいだで最大 <span class="nw">2.5 倍</span>ずれる。</li>
+        <li>ノズル温度は方言をまたいで一致する（<span class="nw">220 °C</span>：Prusa <span class="nw">34 件中 20 件</span>、Bambu <span class="nw">21 件中 20 件</span>）。</li>
       </ul>
     </div>
 
     <div class="figure">
-      <ProfileDensity />
+      <ProfileDensity fig={2} />
       <ProfileSpace />
     </div>
 
     <div class="prose">
-      <h2 class="phrases"><span>実機での検証</span><span>（2026 年 9 月、PLA）。</span></h2>
+      <h2 id="verification" class="phrases"><span>実機での検証</span><span>（2026 年 9 月、PLA）。</span></h2>
     </div>
 
     <div class="figure">
-      <VerificationChart />
+      <VerificationChart fig={3} />
     </div>
 
     <div class="prose">
-      <p>
-        時間差の 8 割超は、冷却の閾値の違いから来ていました。品質はほぼ同等で、オーバーハングだけは既存プロファイルが上回りました。
-        原因は、補助ファンがある前提の値をそのまま写していたことです。そこで、ファンの値を「機械の条件つきの相互作用項」として扱うよう方針を改めました。
-      </p>
+      <p>時間差の <span class="nw">8 割超</span>は、冷却の閾値の違いから来ていました。品質はほぼ同等で、オーバーハングだけは既存プロファイルが上回りました。原因は、補助ファンがある前提の値をそのまま写していたことです。そこで、ファンの値を「機械の条件つきの相互作用項」として扱うよう方針を改めました。</p>
 
-      <h2>発表と今後。</h2>
+      <h2 id="next">発表と今後。</h2>
       <p>ぎんなん学会 2026 で口頭発表しました。ASA、PETG、PPS-GF20 で検証を続けます。</p>
     </div>
+
+    <nav class="article-pager" aria-label="次に読む">
+      <a href="/works/"><span class="meta">Works →</span><span class="article-pager__title">作ったもの</span></a>
+      <a href="/about/"><span class="meta">About →</span><span class="article-pager__title">ゆーについて</span></a>
+    </nav>
   </article>
 </Base>
 
 <style>
-
-
   .prose + .figure,
   .figure + .prose {
     margin-top: 2.5rem;
@@ -76,5 +70,10 @@ import ProfileSpace from '../research/ProfileSpace.astro';
 
   .figure:empty {
     display: none;
+  }
+
+  .article-pager {
+    max-width: 48rem;
+    margin-top: clamp(3rem, 7vw, 4.5rem);
   }
 </style>

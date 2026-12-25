@@ -18,9 +18,9 @@ import ProfileSpace from '../../research/ProfileSpace.astro';
         As far as I could find, there is no prior work on this problem.
       </p>
 
-      <h2>Method.</h2>
+      <h2 id="method">Method.</h2>
       <p>
-        I analysed more than 7,000 published profiles (four sources, as of July 2026). The conversion runs in two stages: the source dialect is first
+        I analysed more than 7,000 public profiles (four sources, as of July 2026). The conversion runs in two stages: the source dialect is first
         rewritten as a physical intermediate representation (volumetric flow, thermal history, bead geometry, cooling rate),
         and the target dialect is written out from that. Parameters are treated in three classes: material-specific,
         machine-specific, and the interaction between the two.
@@ -28,19 +28,19 @@ import ProfileSpace from '../../research/ProfileSpace.astro';
     </div>
 
     <div class="figure">
-      <ConversionDiagram lang="en" />
+      <ConversionDiagram fig={1} lang="en" />
     </div>
 
     <div class="prose">
-      <h2>Findings.</h2>
+      <h2 id="findings">Findings.</h2>
       <ul>
-        <li>For the same filament, the official maximum volumetric flow differs by up to 2.5× between the four sources.</li>
-        <li>Nozzle temperature agrees across dialects (220 °C: 20 of 34 Prusa profiles, 20 of 21 Bambu).</li>
+        <li>For the same filament, the official max volumetric flow differs by up to 2.5× between the four sources.</li>
+        <li>Nozzle temperature agrees across dialects (<span class="nw">220 °C</span>: <span class="nw">20 of 34</span> Prusa profiles, <span class="nw">20 of 21</span> Bambu).</li>
       </ul>
     </div>
 
     <div class="figure">
-      <ProfileDensity lang="en" />
+      <ProfileDensity fig={2} lang="en" />
     </div>
 
     <div class="figure" lang="ja">
@@ -48,29 +48,32 @@ import ProfileSpace from '../../research/ProfileSpace.astro';
     </div>
 
     <div class="prose">
-      <h2>Hardware test (September 2026, PLA).</h2>
+      <h2 id="verification">Hardware test (September 2026, PLA).</h2>
     </div>
 
     <div class="figure">
-      <VerificationChart lang="en" />
+      <VerificationChart fig={3} lang="en" />
     </div>
 
     <div class="prose">
       <p>
         More than 80% of the time difference came from different cooling thresholds. Quality was about the same, except on
-        overhangs, where the existing profile did better. The cause was values that assume an auxiliary fan being copied
-        across as they were. I changed the approach to treat fan values as an interaction term that depends on the machine.
+        overhangs, where the existing profile did better. The cause was that values assuming an auxiliary fan
+        had been copied across unchanged. I changed the approach to treat fan values as an interaction term that depends on the machine.
       </p>
 
-      <h2>Presentation and next steps.</h2>
-      <p>I gave an oral presentation at Ginnan Gakkai 2026. Testing continues with ASA, PETG and PPS-GF20.</p>
+      <h2 id="next">Presentation and next steps.</h2>
+      <p>I gave an oral presentation at Ginnan Gakkai 2026 (<span lang="ja">ぎんなん学会 2026</span>). Testing continues with ASA, PETG and PPS-GF20.</p>
     </div>
+
+    <nav class="article-pager" aria-label="Read next">
+      <a href="/en/works/"><span class="meta">Works →</span><span class="article-pager__title">Things made</span></a>
+      <a href="/en/about/"><span class="meta">About →</span><span class="article-pager__title">About Yu</span></a>
+    </nav>
   </article>
 </Base>
 
 <style>
-
-
   .prose + .figure,
   .figure + .prose {
     margin-top: 2.5rem;
@@ -82,5 +85,10 @@ import ProfileSpace from '../../research/ProfileSpace.astro';
 
   .figure:empty {
     display: none;
+  }
+
+  .article-pager {
+    max-width: 48rem;
+    margin-top: clamp(3rem, 7vw, 4.5rem);
   }
 </style>
