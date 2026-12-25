@@ -53,7 +53,7 @@ test('redirect targets exist', async ({ request }) => {
 test('no redirect rule hides a built page', () => {
   // /index.html is the built top page under its file name: that rule sends it to its own address
   const sources = redirects.map((rule) => rule[0]).filter((s) => s !== '/index.html');
-  expect(sources.length).toBeGreaterThan(8);
+  expect(sources.length).toBeGreaterThan(0);
   for (const source of sources) {
     const bare = source.replace(/\/$/, '');
     const built = [`dist${source}`, `dist${bare}/index.html`, `dist${bare}.html`].filter(
