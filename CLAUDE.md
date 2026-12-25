@@ -68,6 +68,7 @@ npm run cards        # needs a build first (and CHROMIUM_PATH): makes the missin
 ```
 
 - `E2E_PORT` moves the suite's preview server off 4399, so several checkouts (git worktrees) can run it at once.
+- CI's Chromium (the headless shell Playwright manages) hints glyphs, so text is a little wider there than in a browser that keeps fractional widths (2.3 px on a label of 17 letters). `E2E_HINTING=full` with `CHROMIUM_PATH` set to a headless shell (`chrome-headless-shell`) draws text as CI does; the full browser ignores it. A test that measures a label against a fixed width needs room in both.
 - `npm run test:pages` runs the Pages-only tests of `log.spec.mjs` (pager chain, redirects, HEAD, which miss gets which 404 page, the public paths of `/api/`, the share tags of a post, no draft served, one origin): it starts `wrangler pages dev` on a free port in a throwaway folder of the system temp directory, with a local D1 made from `migrations/` and `tests/fixtures/posts.json`, and removes it all afterwards. It never reads or writes a `wrangler.toml`, `.dev.vars` or `.wrangler` in `site/`. CI runs it after the e2e suite.
 - `node scripts/cards.mjs --check` (after a build, no browser) names the share cards that are missing or stale and exits 1 if there are any. CI runs it after the build.
 - `PAGES_URL=http://localhost:8788` (a `wrangler pages dev` of your own, DEPLOY.md 4-5) runs the same tests against that server. Without it `npm run test:e2e` skips them.

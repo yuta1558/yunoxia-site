@@ -145,8 +145,11 @@ for (const { lang, path, research, about, official } of TOPS) {
         );
         expect(heads.length).toBe(4);
         // The cause first: a column stands at its floor (global.css) while its button is narrower than it;
-        // a label as wide as its column has pushed the column out, and the text beside it with it
-        for (const h of heads) expect(h.column - h.button, `「${h.label}」 leaves room in its column`).toBeGreaterThan(0.5);
+        // a label as wide as its column has pushed the column out, and the text beside it with it.
+        // Room means more than browsers differ by: with hinted glyphs, as CI's Chromium draws them, a label
+        // of 17 letters is 2.3 px wider than with fractional widths, and the face that stands in until the
+        // web font arrives is 1.3 px wider.
+        for (const h of heads) expect(h.column - h.button, `「${h.label}」 leaves room in its column`).toBeGreaterThan(4);
         const lefts = heads.map((h) => h.left);
         expect(new Set(lefts).size, `left edges ${lefts.join(', ')}`).toBe(1);
       });

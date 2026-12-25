@@ -430,10 +430,12 @@ a:hover {
 }
 
 /* Section head in three parts: title / short text / action. The action's column has a floor, so the
-   short text starts at the same x in every band whatever the width of the button. */
+   short text starts at the same x in every band whatever the width of the button. The floor is wider
+   than the widest label however a browser draws it: "Read the research" in Geist makes a button of
+   174.1 px where glyphs keep their fractional widths and of 176.4 px where they are hinted. */
 .section-head {
   display: grid;
-  grid-template-columns: 1.2fr 1fr minmax(11rem, auto);
+  grid-template-columns: 1.2fr 1fr minmax(11.5rem, auto);
   gap: 1rem 2rem;
   align-items: end;
   margin-bottom: 2.5rem;
