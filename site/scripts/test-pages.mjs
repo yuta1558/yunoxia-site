@@ -111,7 +111,10 @@ const cleanUp = () =>
 // Ctrl-C, a kill or a closed terminal: stop what was started, then leave. The children run in their own
 // process groups, so a terminal's Ctrl-C reaches them once, from here.
 for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-  process.on(name, () => cleanUp().finally(() => process.exit(1)));
+  process.on(name, () => {
+    if (!cleaning) console.error(`test:pages: stopped by ${name}`);
+    cleanUp().finally(() => process.exit(1));
+  });
 }
 
 async function main() {
@@ -128,6 +131,8 @@ async function main() {
   copyFileSync(join(site, 'wrangler.toml.example'), join(work, 'wrangler.toml'));
   writeFileSync(join(work, 'seed.sql'), seedSql(posts));
   wrangler(['d1', 'migrations', 'apply', database, '--local']);
+  // A Ctrl-C reaches this call too, and its launcher then exits with 0: let the handler run before the next call
+  await new Promise(setImmediate);
   wrangler(['d1', 'execute', database, '--local', '--yes', '--file', 'seed.sql']);
 
   const [port, inspectorPort] = [await freePort(), await freePort()];
@@ -158,6 +163,8 @@ async function main() {
     }
     await sleep(500);
   }
+  // A signal while this loop waited: the handler has stopped wrangler and found no tests to stop
+  if (cleaning) return;
   console.log(`test:pages: wrangler pages dev on ${url} (pid ${server.pid}), ${published.length} published posts`);
 
   tests = spawn(
@@ -166,8 +173,8 @@ async function main() {
     { cwd: site, stdio: 'inherit', env: { ...process.env, PAGES_URL: url }, detached: process.platform !== 'win32' },
   );
   const [code, signal] = await new Promise((done) => tests.once('exit', (...result) => done(result)));
-  // A Function that threw left its stack in wrangler's output only. Not after a Ctrl-C: then nothing failed.
-  if (code !== 0) (cleaning ? fail : failWithLog)(`the tests failed (exit ${code ?? signal})`);
+  // A Function that threw left its stack in wrangler's output only. After a Ctrl-C nothing failed: the handler has said so.
+  if (code !== 0 && !cleaning) failWithLog(`the tests failed (exit ${code ?? signal})`);
 }
 
 try {
