@@ -1,0 +1,7 @@
+---
+// dist/en/404.html: missing URLs under /en/ (src/components/NotFound.astro). Astro builds it as
+// en/404/index.html; the hook in astro.config.mjs gives it the name Pages looks for.
+import NotFound from '../../components/NotFound.astro';
+---
+
+<NotFound />
