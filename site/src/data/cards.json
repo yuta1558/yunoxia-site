@@ -3,132 +3,132 @@
     "file": "/assets/cards/top.png",
     "v": "5412abcd",
     "alt": "分解して、理解して、作り替える。",
-    "input": "9f5b2160edb8103e"
+    "input": "327e96b90f0ca754"
   },
   "/about/": {
     "file": "/assets/cards/about.png",
     "v": "e4d3acd4",
     "alt": "ゆー。",
-    "input": "eb302d5423938398"
+    "input": "ed1b97176583598a"
   },
   "/en/": {
     "file": "/assets/cards/en.png",
     "v": "9f5f0705",
     "alt": "Take it apart. Understand it. Remake it.",
-    "input": "777ed6c6b5e01ca8"
+    "input": "350affcb00f734bd"
   },
   "/en/about/": {
     "file": "/assets/cards/en-about.png",
     "v": "8475bdaf",
     "alt": "Yu.",
-    "input": "353b33d0b85d65e2"
+    "input": "287a7514385d1930"
   },
   "/en/research/": {
     "file": "/assets/cards/en-research.png",
     "v": "08f280e7",
     "alt": "Converting filament profiles between slicer dialects.",
-    "input": "2cb85f2998b99406"
+    "input": "c2e5af287a950abc"
   },
   "/en/works/": {
     "file": "/assets/cards/en-works.png",
     "v": "f22719e5",
     "alt": "Made, and in the making.",
-    "input": "6ca0c445cec6a58b"
+    "input": "979b478f412cdf6c"
   },
   "/en/works/bltouch-troubleshooting/": {
     "file": "/assets/cards/en-works-bltouch-troubleshooting.png",
     "v": "ef4b66a7",
     "alt": "BLTouch troubleshooting (multilingual).",
-    "input": "db8ad0c70c2e8ecd"
+    "input": "0f1d92e3c7c3a887"
   },
   "/en/works/hevort-lite/": {
     "file": "/assets/cards/en-works-hevort-lite.png",
     "v": "cee17267",
     "alt": "HevORT-lite",
-    "input": "14e7adb5797b0213"
+    "input": "52439022ef258d8f"
   },
   "/en/works/lpd8-dmx-kit/": {
     "file": "/assets/cards/en-works-lpd8-dmx-kit.png",
     "v": "711d1074",
     "alt": "LPD8 DMX Kit",
-    "input": "832a930e4c8b6f95"
+    "input": "0e7d7640b7c5ee65"
   },
   "/en/works/yunoxia-renewal/": {
     "file": "/assets/cards/en-works-yunoxia-renewal.png",
     "v": "7e952275",
     "alt": "Rebuilding this site.",
-    "input": "b9bb0be2ab0d684d"
+    "input": "ee3a51158db34733"
   },
   "/ko/works/bltouch-troubleshooting/": {
     "file": "/assets/cards/ko-works-bltouch-troubleshooting.png",
     "v": "deea6ae5",
     "alt": "BLTouch 문제 해결 (다국어).",
-    "input": "9918a94e67b35dc7"
+    "input": "aabdc34256ad1058"
   },
   "/log/": {
     "file": "/assets/cards/log.png",
     "v": "c89563fa",
     "alt": "進み具合の記録。",
-    "input": "7375d2bc24d5ec7c"
+    "input": "d3e65f7f7254d543"
   },
   "/log/2025-11-10-initial-concept/": {
     "file": "/assets/cards/log-2025-11-10-initial-concept.png",
     "v": "b1bbfba7",
     "alt": "構想を始めた。",
-    "input": "2aa6a2cd6c43cde2"
+    "input": "ba0d5cda9d503781"
   },
   "/log/2025-11-15-site-structure/": {
     "file": "/assets/cards/log-2025-11-15-site-structure.png",
     "v": "eee38cb4",
     "alt": "サイトの構成を決めた。",
-    "input": "564808c5f6934bf6"
+    "input": "e6fb9d0c09e9f3af"
   },
   "/log/2025-11-17-ux-ui/": {
     "file": "/assets/cards/log-2025-11-17-ux-ui.png",
     "v": "14a05801",
     "alt": "演出を 17 個足した。",
-    "input": "a2ee4dd5bd2d6479"
+    "input": "aacd20ff06e9b24c"
   },
   "/log/2026-10-18-renewal-start/": {
     "file": "/assets/cards/log-2026-10-18-renewal-start.png",
     "v": "f7d6273f",
     "alt": "作り直しを始めた。",
-    "input": "68133993464f7fa8"
+    "input": "75f2ffcb1b27dc1b"
   },
   "/research/": {
     "file": "/assets/cards/research.png",
     "v": "f54140da",
     "alt": "スライサー方言のあいだで、フィラメントプロファイルを変換する。",
-    "input": "df20a4ecb4206a56"
+    "input": "65a025b632146b2f"
   },
   "/works/": {
     "file": "/assets/cards/works.png",
     "v": "de90ae04",
     "alt": "作ったもの。作っているもの。",
-    "input": "de50aee6b052dbda"
+    "input": "7e36c55502d9b654"
   },
   "/works/bltouch-troubleshooting/": {
     "file": "/assets/cards/works-bltouch-troubleshooting.png",
     "v": "5e0347db",
     "alt": "BLTouch トラブルシューティング（多言語）。",
-    "input": "590df1db3b17f14e"
+    "input": "e7011e0b370d5117"
   },
   "/works/hevort-lite/": {
     "file": "/assets/cards/works-hevort-lite.png",
     "v": "cee17267",
     "alt": "HevORT-lite",
-    "input": "171200a8f611c9d7"
+    "input": "7e0f1f2519a8bde1"
   },
   "/works/lpd8-dmx-kit/": {
     "file": "/assets/cards/works-lpd8-dmx-kit.png",
     "v": "711d1074",
     "alt": "LPD8 DMX Kit",
-    "input": "cf920a5a7ebfb4a7"
+    "input": "4387cf842bde9016"
   },
   "/works/yunoxia-renewal/": {
     "file": "/assets/cards/works-yunoxia-renewal.png",
     "v": "9708b6bb",
     "alt": "このサイトの作り直し。",
-    "input": "2610e9d4e9d3cd76"
+    "input": "bb6e44162578cdd8"
   }
 }
