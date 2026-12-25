@@ -80,6 +80,15 @@ test('push warns about a missing slug and headings without a full stop, but stil
   assert.doesNotMatch(quiet.stderr, /warning/);
 });
 
+test('push warns about the voice of the body and a long title, not about the front matter, and still goes on', () => {
+  const r = cli(['push', post('voice.md', `---\ntitle: ${'設'.repeat(24)}\nslug: t\nexcerpt: 3Dの話！\n---\n新しい3D プリンターです！\n`)]);
+  assert.match(r.stderr, /warning: the title is 72 bytes long/);
+  assert.match(r.stderr, /warning: no half-width space .*「新しい3D/);
+  assert.match(r.stderr, /warning: ！/);
+  assert.doesNotMatch(r.stderr, /3Dの話/);
+  assert.match(r.stderr, /cannot reach/);
+});
+
 test('a CMS_URL without a scheme is a clean message', () => {
   const r = cli(['list'], { CMS_URL: 'example.com' });
   assert.notEqual(r.status, 0);

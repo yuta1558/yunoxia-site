@@ -13,7 +13,7 @@
 //   title: 記事のタイトル
 //   slug: kiji-no-slug            (optional; made from the title when missing)
 //   excerpt: 一覧に出る短い説明    (optional)
-//   tags: [制作, 3Dプリンタ]       (optional; or a comma-separated list)
+//   tags: [設計, Klipper]          (optional; or a comma-separated list)
 //   status: draft                 (draft or published; --publish overrides)
 //   featured_image: ./cover.jpg   (optional)
 //   ---
@@ -35,6 +35,7 @@ import { basename, dirname, extname, resolve } from 'node:path';
 import { findForbidden } from './forbidden.mjs';
 import { parse, serialize } from './lib/frontmatter.mjs';
 import { headingsWithoutStop, isLocal, rewriteImages, stripMetadata } from './lib/images.mjs';
+import { titleWarning, voiceWarnings } from './lib/voice.mjs';
 
 // Node's fetch ignores HTTPS_PROXY unless NODE_USE_ENV_PROXY is set. Behind a proxy (where the
 // network secret is added), run again with it so requests go through the proxy.
@@ -154,6 +155,7 @@ async function push(file, publish) {
   // Warnings only: the post is still sent
   if (!meta.slug) console.error('warning: no slug in the front matter. Pushing this file again creates a new post each time; add an ASCII slug (e.g. slug: my-post) to update the same one.');
   for (const heading of headingsWithoutStop(content)) console.error(`warning: heading without a full stop: ${heading}`);
+  for (const slip of [titleWarning(meta.title), ...voiceWarnings(content)]) if (slip) console.error(`warning: ${slip}`);
 
   // An update sends only what the file says: a key left out keeps its stored value, so a
   // file without `status:` does not take a published post down.
